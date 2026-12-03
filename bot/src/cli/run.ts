@@ -1,0 +1,140 @@
+/**
+ * EquityMesh bot: scheduler + CLI.
+ *
+ *   npm start                              loop every CYCLE_INTERVAL_SEC, dry run (default)
+ *   npm run once                           a single cycle, dry run
+ *   DRY_RUN=false npm start -- --live      loop and SEND transactions (both conditions required)
+ *   npm start -- --resume                  close an open circuit breaker first (operator action)
+ *
+ * Every tick appends exactly one record to logs/cycles.jsonl. Ctrl+C finishes the current
+ * cycle and exits; press it twice to force-quit.
+ */
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { CircuitBreaker } from "../breaker/breaker";
+import { makeMarketClients } from "../chain/clients";
+import { describeConfig, loadConfig } from "../config";
+import type { Assets } from "../config/assets";
+import { BOT_ROOT } from "../config/paths";
+import { runCycle } from "../cycle";
+import { Executor } from "../executor/executor";
+import { printCycle } from "../log/console";
+import { restartedMidCycleRecord, toCycleRecord } from "../log/cycleRecord";
+import { appendRecord, readRecentRecords, toRecentCycles } from "../log/jsonl";
+import { baselineStrategy } from "../strategy/baseline";
+import { setAssetLabels } from "../util/format";
+
+const LOG_FILE = path.join(BOT_ROOT, "logs", "cycles.jsonl");
+const BREAKER_FILE = path.join(BOT_ROOT, "state", "breaker.json");
+const MARKER_FILE = path.join(BOT_ROOT, "state", "cycle-in-progress.json");
+const RECENT_CYCLES = 10;
+
+async function main() {
+  const args = new Set(process.argv.slice(2));
+  const once = args.has("--once");
+  const config = loadConfig();
+  setAssetLabels(config.assets);
+  const mode = config.env.DRY_RUN ? "DRY_RUN" : "LIVE";
+
+  if (!config.env.DRY_RUN && !args.has("--live")) {
+    throw new Error("DRY_RUN=false but --live was not passed. Refusing to send transactions.");
+  }
+
+  const markets = makeMarketClients(config.chains, config.markets, config.botAccount);
+  const strategy = baselineStrategy;
+  // One executor for all stocks: it tracks in-flight transactions per chain.
+  const executor = new Executor([], { policy: config.policy, dryRun: config.env.DRY_RUN });
+  const breaker = new CircuitBreaker(BREAKER_FILE, config.policy);
+
+  // Startup banner
+  const c = describeConfig(config);
+  console.log("");
+  console.log(`EquityMesh bot | ${mode} | strategy ${strategy.id} | ${once ? "single cycle" : `every ${config.env.CYCLE_INTERVAL_SEC}s`}`);
+  console.log(`  bot ${c.bot}`);
+  console.log(`  stocks ${c.stocks.join(", ")} / ${config.assets.quoteSymbol}`);
+  for (const v of c.venues) console.log(`  ${v.name} (${v.chainId}) via ${v.rpcHost} | ${v.stocks.join(", ")}`);
+  console.log(`  price ${config.env.PRICE_SOURCE === "api" ? `API ${config.env.PRICE_API_BASE_URL}/<TICKER>` : "on-chain MockOracle"}`);
+  console.log(`  US market hours ${config.env.MARKET_HOURS === "enforce" ? "enforced (no trades while the US market is closed)" : "OFF (testnet demo mode)"}`);
+  for (const w of config.warnings) console.log(`  note: ${w}`);
+  console.log(`  log ${path.relative(process.cwd(), LOG_FILE)}`);
+  if (args.has("--live") && config.env.DRY_RUN) console.log("  note: --live ignored because DRY_RUN=true");
+
+  if (args.has("--resume")) {
+    if (breaker.isOpen()) console.log(`  breaker: resumed by operator (was OPEN: ${breaker.state.reason})`);
+    if (breaker.state.pendingTx.length > 0) {
+      console.log("  WARNING: resuming with unresolved transactions; check them on the explorers:");
+      for (const p of breaker.state.pendingTx) console.log(`    chain ${p.chainId}: ${p.hash}`);
+    }
+    breaker.resume();
+  } else if (breaker.isOpen()) {
+    console.log(`  breaker: OPEN (${breaker.state.reason}) ${breaker.state.detail ?? ""}`);
+    console.log("  monitoring only. Fix the cause, then restart with --resume.");
+  }
+
+  recoverInterruptedCycle(strategy.id, mode, config.assets);
+
+  // Scheduler: no overlapping cycles; next tick is CYCLE_INTERVAL_SEC after the previous START.
+  let stopping = false;
+  let wake: (() => void) | null = null;
+  const onSignal = () => {
+    if (stopping) {
+      console.log("\nforced exit");
+      process.exit(130);
+    }
+    stopping = true;
+    console.log("\nstopping after the current cycle (Ctrl+C again to force)...");
+    wake?.();
+  };
+  process.on("SIGINT", onSignal);
+  process.on("SIGTERM", onSignal);
+
+  do {
+    const started = Date.now();
+    await tick();
+    if (once || stopping) break;
+    const waitMs = Math.max(0, started + config.env.CYCLE_INTERVAL_SEC * 1000 - Date.now());
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, waitMs);
+      wake = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+    });
+    wake = null;
+  } while (!stopping);
+
+  async function tick() {
+    const cycleId = randomUUID();
+    writeMarker(cycleId);
+    const recentCycles = toRecentCycles(readRecentRecords(LOG_FILE, RECENT_CYCLES));
+    const result = await runCycle({ config, markets, strategy, executor, breaker, recentCycles });
+    breaker.record(result);
+    appendRecord(LOG_FILE, toCycleRecord(result, cycleId, breaker.state, config.assets));
+    printCycle(result, cycleId, breaker.state, once);
+    rmSync(MARKER_FILE, { force: true });
+    if (["FAILED", "PARTIAL", "HALTED"].includes(result.outcome)) process.exitCode = 1;
+  }
+}
+
+function writeMarker(cycleId: string) {
+  mkdirSync(path.dirname(MARKER_FILE), { recursive: true });
+  writeFileSync(MARKER_FILE, JSON.stringify({ cycleId, startedAt: new Date().toISOString() }));
+}
+
+/** A marker left behind means the previous process died mid-cycle (BOT_SPEC 2.1). */
+function recoverInterruptedCycle(strategyId: string, mode: "DRY_RUN" | "LIVE", assets: Assets) {
+  if (!existsSync(MARKER_FILE)) return;
+  try {
+    const { cycleId, startedAt } = JSON.parse(readFileSync(MARKER_FILE, "utf8")) as { cycleId: string; startedAt: string };
+    appendRecord(LOG_FILE, restartedMidCycleRecord(cycleId, startedAt, strategyId, mode, assets));
+    console.log(`  previous run stopped mid-cycle (${cycleId.slice(0, 8)}); logged BOT_RESTARTED_MID_CYCLE. Check every chain for bot transactions.`);
+  } finally {
+    rmSync(MARKER_FILE, { force: true });
+  }
+}
+
+main().catch((err) => {
+  console.error(err instanceof Error ? err.message : err);
+  process.exit(1);
+});

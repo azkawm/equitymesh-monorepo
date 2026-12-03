@@ -1,0 +1,26 @@
+{
+  "name": "equitymesh",
+  "version": "0.1.0",
+  "private": true,
+  "description": "EquityMesh monorepo: Uniswap v4 contracts (Foundry), arbitrage bot, dashboard",
+  "workspaces": [
+    "bot"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "bot": "npm start -w bot",
+    "bot:once": "npm run once -w bot",
+    "bot:snapshot": "npm run snapshot -w bot",
+    "test": "npm test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "contracts:build": "cd contracts && forge build",
+    "contracts:test": "cd contracts && forge test --no-match-path \"test/fork/*\"",
+    "contracts:test:fork": "cd contracts && forge test --match-path \"test/fork/*\" -vv -j 1",
+    "bot:price-stub": "npm run price-stub -w bot"
+  },
+  "overrides": {
+    "ws": "8.23.1"
+  }
+}

@@ -1,0 +1,15 @@
+# Secrets: never commit (any folder)
+.env
+.env.*
+!.env.example
+
+# Node (npm workspaces install at the root)
+node_modules/
+coverage/
+*.tsbuildinfo
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

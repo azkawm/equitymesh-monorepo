@@ -1,0 +1,51 @@
+{
+  "bot": "0xd94C52bC2aBf91984b37A00C00cB77646edc47E0",
+  "chainId": 84532,
+  "chainName": "Base Sepolia",
+  "deployedAtBlock": 67031096,
+  "deployer": "0x247E2A6926d23C827676A4BD8fA0a8F750f01285",
+  "ethOracle": "0xbdD093829336015415BF81d2E6f83c20971a7250",
+  "hook": "0x46e038d6dED316013FBdedcEf9DFaa483bd5A0c0",
+  "lpFee": 3000,
+  "noiseTrader": "0x4d75605E5774bF3b616378258678878c513Ae4f5",
+  "poolManager": "0x05E73354cFDd6745C338b50BcFDfA3Aa6fA03408",
+  "quoteDecimals": 6,
+  "quoteSymbol": "mUSDT",
+  "quoteToken": "0xe156b728dFFbA692f9f9E75D70643BdBBAb977AF",
+  "quoter": "0x5e6B8B8AFA7e5CEF6C09dd2A67aBA9FB12C75623",
+  "router": "0x77dfe6e97C566d5866E625dc91521E86cFDb85aB",
+  "rpcAlias": "base_sepolia",
+  "schemaVersion": 3,
+  "stateView": "0x571291b572ed32ce6751a2Cb2486EbEe8DEfB9B4",
+  "stocks": {
+    "AAPL": {
+      "addedAtBlock": 67031096,
+      "currency0": "0x058B5932c62753A62212B29C9839D135fd9b093F",
+      "currency1": "0xe156b728dFFbA692f9f9E75D70643BdBBAb977AF",
+      "poolId": "0x668c23fb4815be24eace0f3c856e78057b71da4126c2348410958a766a3d8702",
+      "stockDecimals": 18,
+      "stockIsCurrency0": true,
+      "stockOracle": "0x2bA17910a347E1E075C81bf2571FDC403F3a8AE8",
+      "stockSymbol": "mAAPL",
+      "stockToken": "0x058B5932c62753A62212B29C9839D135fd9b093F",
+      "ticker": "AAPL"
+    },
+    "NVDA": {
+      "addedAtBlock": 67031096,
+      "currency0": "0x37eC248BE66e45181D1Fe7e51B09fe1e4750737c",
+      "currency1": "0xe156b728dFFbA692f9f9E75D70643BdBBAb977AF",
+      "poolId": "0x429885e979bac1688506c8642a35143b457799a85841f32e89de73a53e233337",
+      "stockDecimals": 18,
+      "stockIsCurrency0": true,
+      "stockOracle": "0x0368f5d09D8a97f256abFd708DDb938765Db943A",
+      "stockSymbol": "mNVDA",
+      "stockToken": "0x37eC248BE66e45181D1Fe7e51B09fe1e4750737c",
+      "ticker": "NVDA"
+    }
+  },
+  "tickSpacing": 60,
+  "tickers": [
+    "NVDA",
+    "AAPL"
+  ]
+}

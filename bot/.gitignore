@@ -1,0 +1,13 @@
+node_modules/
+
+# Secrets: never commit
+.env
+.env.*
+!.env.example
+
+# Runtime output
+logs/
+state/
+
+# Local price-stub prices (copy of price-stub.example.json)
+price-stub.json

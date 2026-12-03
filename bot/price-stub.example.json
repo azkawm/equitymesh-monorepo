@@ -1,0 +1,7 @@
+{
+  "_comment": "Prices for the local price stub (npm run price-stub). Copy to price-stub.json (gitignored) to change them. PLACEHOLDERS, not market data: set them to the real prices before a demo.",
+  "NVDA": "180.00",
+  "AAPL": "230.00",
+  "ZM": "80.00",
+  "MSFT": "500.00"
+}
