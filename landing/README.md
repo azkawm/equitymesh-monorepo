@@ -1,0 +1,43 @@
+# landing/
+
+Public landing page for EquityMesh. Next.js 16 (App Router), TypeScript, Tailwind CSS 4, SVG. No backend, no wallet, no network calls from the page.
+
+```shell
+npm install              # from the repo root (npm workspaces)
+npm run landing:dev      # http://localhost:3000
+npm run build -w landing
+npm run test -w landing  # demo math + state machine
+npm run lint -w landing
+npm run typecheck -w landing
+```
+
+## Where things live
+
+| Path | What |
+|---|---|
+| `lib/landing-content.ts` | Every piece of public copy, every link, module status. Edit copy here, not in components. |
+| `lib/demo/amm.ts` | Constant-product math. All demo figures are computed, none are typed in. |
+| `lib/demo/scenarios.ts` | The three demo scenarios (profitable, stale reference, partial) and the demo policy. |
+| `lib/demo/state-machine.ts` | `idle → observing → evaluating → approved/rejected → executing → completed/partial` |
+| `components/landing/` | One file per page section. Only `navigation`, `market-mesh`, `protocol-flow` and `agent-demo` are client components. |
+| `components/ui/` | `SectionHeading`, `TechnicalLabel`, `StatusIndicator`, `TerminalPanel`, `Metric`, `MeshMark`, `AppCta`, `Reveal`. |
+
+## Implemented vs planned
+
+| Item | Status | Notes |
+|---|---|---|
+| All page sections from the brief (P0 + developer section) | Implemented | |
+| Agent demo, three scenarios | Implemented | Local simulation only. Values come from `amm.ts`, covered by `demo.test.ts`. |
+| Testnet evidence block | Implemented | Real trade from `docs/ARCHITECTURE.md` §3.5, with explorer links. Previous mUSD deployment. |
+| OG image, favicon | Implemented | Generated from the mesh motif (`app/opengraph-image.tsx`, `app/icon.svg`). |
+| "Launch app", issuer portal, agent console | Planned | Render as "Coming soon". Set `links.app` in `lib/landing-content.ts` to activate "Launch app". |
+| Canonical URL, `metadataBase`, sitemap, robots | Implemented, needs a domain | Set `SITE_URL=https://your.domain` at build time (Vercel's production domain is picked up automatically). Without it there is no canonical tag, the sitemap is empty, and OG URLs resolve against localhost, so always set it for a deploy. |
+| Final logo | Planned | `MeshMark` is the working mark described in the brief, not a final logo. |
+| Live testnet data on the page | Not planned for this phase | |
+
+## Notes
+
+- Dark only, on purpose: the brief's palette and an operator/developer audience. There is no light theme to break.
+- Motion: GSAP (`lib/gsap.ts`) drives two things only, the hero mesh build-in (`market-mesh.tsx`) and the scroll-scrubbed pipeline line (`pipeline-flow.tsx`). Everything else is CSS: the H1 line reveal, section reveals, step/trace/status swaps, press feedback, and the frosted nav (`globals.css`). No pinning, no scroll hijacking.
+- `prefers-reduced-motion`: the hero mesh shows a static before/after summary, section reveals and all CSS motion are off, GSAP never runs, and the demo prints the full trace at once. `prefers-reduced-transparency` makes the nav solid.
+- `ts-api-utils@2.4.0` is pinned here so npm nests it under `landing/` and it resolves this workspace's TypeScript 6. The root hoists TypeScript 7 (from `bot/`), which typescript-eslint does not support yet. Remove the pin when typescript-eslint supports TS 7.
