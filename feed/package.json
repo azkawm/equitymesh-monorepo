@@ -1,0 +1,30 @@
+{
+  "name": "equitymesh-feed",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Runs the team price feed (hafidabid/mock-oracle-multichain) for EquityMesh: PriceOracle deploys, registry seed, launcher with the project's keys",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "plan": "tsx src/cli.ts plan",
+    "deploy": "tsx src/cli.ts deploy",
+    "seed": "tsx src/cli.ts seed",
+    "start": "tsx src/cli.ts start",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@equitymesh/core": "*",
+    "dotenv": "^18.0.10",
+    "viem": "^2.58.8",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

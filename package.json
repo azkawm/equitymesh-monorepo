@@ -7,6 +7,7 @@
     "packages/*",
     "bot",
     "indexer",
+    "feed",
     "landing",
     "dashboard"
   ],
@@ -30,7 +31,14 @@
     "landing:build": "npm run build -w landing",
     "dashboard:dev": "npm run dev -w dashboard",
     "dashboard:build": "npm run build -w dashboard",
-    "dashboard:start": "npm run start -w dashboard"
+    "dashboard:start": "npm run start -w dashboard",
+    "hedera:plan": "npm run plan --prefix hedera",
+    "hedera:deploy": "npm run deploy --prefix hedera",
+    "hedera:smoke": "npm run smoke --prefix hedera",
+    "feed:plan": "npm run plan -w equitymesh-feed",
+    "feed:deploy": "npm run deploy -w equitymesh-feed --",
+    "feed:seed": "npm run seed -w equitymesh-feed",
+    "feed:start": "npm run start -w equitymesh-feed"
   },
   "overrides": {
     "ws": "8.23.1"
