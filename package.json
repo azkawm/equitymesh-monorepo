@@ -2,10 +2,11 @@
   "name": "equitymesh",
   "version": "0.1.0",
   "private": true,
-  "description": "EquityMesh monorepo: Uniswap v4 contracts (Foundry), arbitrage bot, landing page",
+  "description": "EquityMesh monorepo: Uniswap v4 contracts (Foundry), arbitrage bot, landing page, operator dashboard",
   "workspaces": [
     "bot",
-    "landing"
+    "landing",
+    "dashboard"
   ],
   "engines": {
     "node": ">=20"
@@ -21,7 +22,9 @@
     "contracts:test:fork": "cd contracts && forge test --match-path \"test/fork/*\" -vv -j 1",
     "bot:price-stub": "npm run price-stub -w bot",
     "landing:dev": "npm run dev -w landing",
-    "landing:build": "npm run build -w landing"
+    "landing:build": "npm run build -w landing",
+    "dashboard:dev": "npm run dev -w dashboard",
+    "dashboard:build": "npm run build -w dashboard"
   },
   "overrides": {
     "ws": "8.23.1"
