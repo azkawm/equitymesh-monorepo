@@ -5,7 +5,7 @@
  *   npm run snapshot -- --json  raw snapshots as JSON (bigints as strings)
  */
 import { makeMarketClients } from "../chain/clients";
-import { describeConfig, loadConfig } from "../config";
+import { describeConfig, describePriceSource, loadConfig } from "../config";
 import { snapshotMarkets } from "../cycle";
 import { usMarketSession } from "../market/usSession";
 import type { MarketSnapshot, VenueSnapshot } from "../monitor/types";
@@ -38,7 +38,7 @@ function printConfig(config: ReturnType<typeof loadConfig>) {
   console.log(`  env files    ${c.envFiles.join(", ") || "(none, shell environment only)"}`);
   console.log(`  stocks       ${c.stocks.join(", ")}`);
   console.log(
-    `  price        ${config.env.PRICE_SOURCE === "api" ? `API ${config.env.PRICE_API_BASE_URL}/<TICKER> (${config.env.PRICE_API_QUOTE})` : "on-chain MockOracle"}`,
+    `  price        ${describePriceSource(config.env)}`,
   );
   console.log(
     `  US market    ${session.state} (${session.reason}), New York ${session.nyDate} ${session.nyTime} | hours ${config.env.MARKET_HOURS === "enforce" ? "enforced" : "NOT enforced"}`,
@@ -57,7 +57,7 @@ function printSnapshot(s: MarketSnapshot) {
   if (s.priceError) console.log(`  PRICE API ERROR  ${s.priceError}  (this stock trades nothing until it recovers)`);
   if (s.oracle) {
     console.log(
-      `  reference ${padRight(`${s.ticker}/USD`, 12)}${price(s.oracle.stockPriceE8)}   age ${s.oracle.ageSec}s   source ${s.oracle.source === "api" ? "price API (oraclePrice)" : "on-chain MockOracle"}`,
+      `  reference ${padRight(`${s.ticker}/USD`, 12)}${price(s.oracle.stockPriceE8)}   age ${s.oracle.ageSec}s   source ${s.oracle.source === "api" ? `price API${s.oracle.provider ? ` (${s.oracle.provider})` : ""}` : "on-chain MockOracle"}`,
     );
     console.log(`  reference ${padRight("ETH/USD", 12)}${price(s.oracle.ethPriceE8)}   (chain ETH oracle, gas costing)`);
   }

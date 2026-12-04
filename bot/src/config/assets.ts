@@ -7,14 +7,10 @@
  * "quote" in names = the quote token (mUSDT); amounts are raw token units.
  */
 
-export const QUOTE_DECIMALS = 6;
-export const STOCK_DECIMALS = 18;
-export const PRICE_DECIMALS = 8;
+import { QUOTE_DECIMALS, STOCK_DECIMALS } from "@equitymesh/core/units";
 
-/** 1 whole quote token (1 USD) in raw units. */
-export const QUOTE_UNIT = 10n ** BigInt(QUOTE_DECIMALS);
-/** 1 whole stock token in raw units. */
-export const STOCK_UNIT = 10n ** BigInt(STOCK_DECIMALS);
+// defined in packages/core (shared with the indexer and web); QUOTE_UNIT = 1 USD, STOCK_UNIT = 1 token
+export { PRICE_DECIMALS, QUOTE_DECIMALS, QUOTE_UNIT, STOCK_DECIMALS, STOCK_UNIT } from "@equitymesh/core/units";
 
 export interface StockAsset {
   /** Price API key, e.g. "NVDA". */

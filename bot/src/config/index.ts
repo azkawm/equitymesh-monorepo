@@ -5,7 +5,7 @@ import { CHAIN_DEFS, rpcUrlFor } from "./chains";
 import { loadDeployment, poolKeyOf, stockDeployment, type ChainDeployment, type Deployment, type PoolKey } from "./deployments";
 import { loadEnv, type Env } from "./env";
 import { policyFromEnv, type Policy } from "./policy";
-import { apiPriceSource, type PriceSource } from "../price/priceApi";
+import { apiPriceSource, DEFAULT_PRICE_API_BASE_URL, priceUrlPattern, type PriceApiOptions, type PriceSource } from "../price/priceApi";
 
 /** One chain: RPC + gas settings and its deployment file (shared contracts + every stock pool). */
 export interface ChainConfig {
@@ -85,9 +85,7 @@ export function loadConfig(): Config {
   );
   for (const m of markets) {
     m.priceSource =
-      env.PRICE_SOURCE === "api"
-        ? apiPriceSource({ baseUrl: env.PRICE_API_BASE_URL, ticker: m.ticker, quoteAsset: env.PRICE_API_QUOTE })
-        : null;
+      env.PRICE_SOURCE === "api" ? apiPriceSource({ ...priceApiOptions(env), ticker: m.ticker }) : null;
   }
   return { env, policy: policyFromEnv(env), chains, markets, assets, botAccount, envFiles: files, warnings };
 }
@@ -97,6 +95,24 @@ export function loadConfig(): Config {
  * A stock needs pools on at least two chains to be arbitraged: a requested one that has fewer is an
  * error, an unrequested one is skipped with a warning.
  */
+/** Price API settings from the environment (base URL defaulted per format). */
+export function priceApiOptions(env: Env): Omit<PriceApiOptions, "ticker"> {
+  const format = env.PRICE_API_FORMAT;
+  return {
+    format,
+    baseUrl: env.PRICE_API_BASE_URL ?? DEFAULT_PRICE_API_BASE_URL[format],
+    exchange: env.PRICE_API_EXCHANGE,
+    quoteAsset: env.PRICE_API_QUOTE,
+  };
+}
+
+/** One line for banners: where the reference price comes from. */
+export function describePriceSource(env: Env): string {
+  if (env.PRICE_SOURCE !== "api") return "on-chain MockOracle";
+  const o = priceApiOptions(env);
+  return `price API (${o.format}) ${priceUrlPattern(o)}`;
+}
+
 export function buildMarkets(chains: ChainConfig[], requested?: string[]): { markets: MarketConfig[]; warnings: string[] } {
   const warnings: string[] = [];
   const all: string[] = [];

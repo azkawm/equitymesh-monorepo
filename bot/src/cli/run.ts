@@ -6,21 +6,23 @@
  *   DRY_RUN=false npm start -- --live      loop and SEND transactions (both conditions required)
  *   npm start -- --resume                  close an open circuit breaker first (operator action)
  *
- * Every tick appends exactly one record to logs/cycles.jsonl. Ctrl+C finishes the current
- * cycle and exits; press it twice to force-quit.
+ * Every tick appends exactly one record to logs/cycles.jsonl and writes it to the shared SQLite
+ * database (packages/db) for the API. Ctrl+C finishes the current cycle and exits; press it twice
+ * to force-quit.
  */
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { CircuitBreaker } from "../breaker/breaker";
 import { makeMarketClients } from "../chain/clients";
-import { describeConfig, loadConfig } from "../config";
+import { describeConfig, describePriceSource, loadConfig } from "../config";
 import type { Assets } from "../config/assets";
 import { BOT_ROOT } from "../config/paths";
 import { runCycle } from "../cycle";
 import { Executor } from "../executor/executor";
 import { printCycle } from "../log/console";
 import { restartedMidCycleRecord, toCycleRecord } from "../log/cycleRecord";
+import { openDbSink, type DbSink } from "../log/dbSink";
 import { appendRecord, readRecentRecords, toRecentCycles } from "../log/jsonl";
 import { baselineStrategy } from "../strategy/baseline";
 import { setAssetLabels } from "../util/format";
@@ -54,10 +56,12 @@ async function main() {
   console.log(`  bot ${c.bot}`);
   console.log(`  stocks ${c.stocks.join(", ")} / ${config.assets.quoteSymbol}`);
   for (const v of c.venues) console.log(`  ${v.name} (${v.chainId}) via ${v.rpcHost} | ${v.stocks.join(", ")}`);
-  console.log(`  price ${config.env.PRICE_SOURCE === "api" ? `API ${config.env.PRICE_API_BASE_URL}/<TICKER>` : "on-chain MockOracle"}`);
+  console.log(`  price ${describePriceSource(config.env)}`);
   console.log(`  US market hours ${config.env.MARKET_HOURS === "enforce" ? "enforced (no trades while the US market is closed)" : "OFF (testnet demo mode)"}`);
   for (const w of config.warnings) console.log(`  note: ${w}`);
   console.log(`  log ${path.relative(process.cwd(), LOG_FILE)}`);
+  const db = await openDbSink(config.env, LOG_FILE);
+  console.log(`  db ${db ? db.label : config.env.DB_ENABLED ? "unavailable (see warning above)" : "off (DB_ENABLED=false)"}`);
   if (args.has("--live") && config.env.DRY_RUN) console.log("  note: --live ignored because DRY_RUN=true");
 
   if (args.has("--resume")) {
@@ -72,7 +76,7 @@ async function main() {
     console.log("  monitoring only. Fix the cause, then restart with --resume.");
   }
 
-  recoverInterruptedCycle(strategy.id, mode, config.assets);
+  await recoverInterruptedCycle(strategy.id, mode, config.assets, db);
 
   // Scheduler: no overlapping cycles; next tick is CYCLE_INTERVAL_SEC after the previous START.
   let stopping = false;
@@ -103,6 +107,7 @@ async function main() {
     });
     wake = null;
   } while (!stopping);
+  db?.close();
 
   async function tick() {
     const cycleId = randomUUID();
@@ -110,8 +115,10 @@ async function main() {
     const recentCycles = toRecentCycles(readRecentRecords(LOG_FILE, RECENT_CYCLES));
     const result = await runCycle({ config, markets, strategy, executor, breaker, recentCycles });
     breaker.record(result);
-    appendRecord(LOG_FILE, toCycleRecord(result, cycleId, breaker.state, config.assets));
+    const record = toCycleRecord(result, cycleId, breaker.state, config.assets);
+    appendRecord(LOG_FILE, record);
     printCycle(result, cycleId, breaker.state, once);
+    await db?.record(record, result.snapshots.length > 0 ? result.snapshots : result.snapshot ? [result.snapshot] : []);
     rmSync(MARKER_FILE, { force: true });
     if (["FAILED", "PARTIAL", "HALTED"].includes(result.outcome)) process.exitCode = 1;
   }
@@ -123,11 +130,13 @@ function writeMarker(cycleId: string) {
 }
 
 /** A marker left behind means the previous process died mid-cycle (BOT_SPEC 2.1). */
-function recoverInterruptedCycle(strategyId: string, mode: "DRY_RUN" | "LIVE", assets: Assets) {
+async function recoverInterruptedCycle(strategyId: string, mode: "DRY_RUN" | "LIVE", assets: Assets, db: DbSink | null) {
   if (!existsSync(MARKER_FILE)) return;
   try {
     const { cycleId, startedAt } = JSON.parse(readFileSync(MARKER_FILE, "utf8")) as { cycleId: string; startedAt: string };
-    appendRecord(LOG_FILE, restartedMidCycleRecord(cycleId, startedAt, strategyId, mode, assets));
+    const record = restartedMidCycleRecord(cycleId, startedAt, strategyId, mode, assets);
+    appendRecord(LOG_FILE, record);
+    await db?.record(record, []);
     console.log(`  previous run stopped mid-cycle (${cycleId.slice(0, 8)}); logged BOT_RESTARTED_MID_CYCLE. Check every chain for bot transactions.`);
   } finally {
     rmSync(MARKER_FILE, { force: true });
