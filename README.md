@@ -15,6 +15,7 @@ The live pools trade **mMTLA** (a mock of the IDX stock MTLA, 700 IDR) against *
 |---|---|---|
 | [`contracts/`](contracts/) | MockIDR, MockStock8056 (ERC-8056), MockOracle, EquityMeshHook, EquityMeshRouter; deploy/demo scripts; unit + fork tests; `deployments/<chainId>.json` | Foundry, Solidity 0.8.26 |
 | [`bot/`](bot/) | Off-chain arbitrage bot: monitor, strategy, risk engine, executor, circuit breaker, `logs/cycles.jsonl` | TypeScript, viem, zod, vitest |
+| [`landing/`](landing/) | Public landing page with a local agent-demo simulation (`npm run landing:dev`) | Next.js 16, Tailwind CSS 4 |
 | [`docs/`](docs/) | [Architecture](docs/ARCHITECTURE.md), [bot spec](docs/BOT_SPEC.md) (log format, failed-leg policy, strategy/AI interface), [project brief](docs/PROJECT_BRIEF.md) | Markdown + Mermaid |
 | `dashboard/` | Planned: reads `bot/logs/cycles.jsonl` | — |
 
