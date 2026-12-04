@@ -1,16 +1,18 @@
-import { loadDeployment } from "@equitymesh/core/deployments";
+import { loadDeployment, saucerChainDeploymentSchema, type V4ChainDeployment } from "@equitymesh/core/deployments";
 import { sqrtPriceX96FromPriceE8 } from "@equitymesh/core/price";
 import { listSwaps, openDb, oraclePriceHistory, poolPricePoints, indexerStatus, type Db } from "@equitymesh/db";
-import { encodeAbiParameters, encodeEventTopics, type Address, type Hex } from "viem";
+import { encodeAbiParameters, encodeEventTopics, getAddress, type Address, type Hex } from "viem";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FEED_ORACLE_EVENTS, HOOK_EVENTS, MOCK_ORACLE_EVENTS, POOL_MANAGER_EVENTS, ROUTER_EVENTS } from "../src/abi";
+import { FEED_ORACLE_EVENTS, HOOK_EVENTS, MOCK_ORACLE_EVENTS, POOL_MANAGER_EVENTS, ROUTER_EVENTS, V3_POOL_EVENTS } from "../src/abi";
 import { CHAINS, feedAssetId, loadIndexerEnv, parseFeedOracles, planChain, type ChainPlan } from "../src/config";
 import { decodeChunk, type RawLog } from "../src/decode";
 import { getLogsAdaptive, isHistoryError, isRangeError, RangeSizer, withHistoryFallback, type LogClient } from "../src/fetch";
 import { ChainIndexer } from "../src/indexer";
 
 const base = CHAINS[0];
-const deployment = loadDeployment(84532);
+const loaded = loadDeployment(84532);
+if (loaded.venueType !== "uniswap-v4") throw new Error("expected a Uniswap v4 deployment for Base Sepolia");
+const deployment: V4ChainDeployment = loaded;
 const env = loadIndexerEnv({}).env;
 const FEED: Address = "0x00000000000000000000000000000000000Fee0d";
 const plan: ChainPlan = planChain(base, deployment, { ...env, PRICE_API_EXCHANGE: "NASDAQ", INDEXER_CONFIRMATIONS: undefined }, { address: FEED });
@@ -161,7 +163,7 @@ describe("decodeChunk", () => {
   });
 
   it("handles pools where the stock is currency1", () => {
-    const pools = new Map([[NVDA.poolId.toLowerCase(), { ticker: "NVDA", stockIsCurrency0: false }]]);
+    const pools = new Map([[NVDA.poolId.toLowerCase(), { ticker: "NVDA", stockIsCurrency0: false, stockDecimals: 18 }]]);
     const sqrt = sqrtPriceX96FromPriceE8(180_00000000n, false);
     // stock is currency1: BUY = receive stock (1), pay quote (0)
     const l = log(
@@ -293,5 +295,124 @@ describe("ChainIndexer", () => {
     const chain = fakeChain(START + 100, [feedLog("NVDA", START + 5, 180_12500000n)]);
     await new ChainIndexer(plan, chain.client, db, { maxRange: 1000 }).pass();
     expect((await oraclePriceHistory(db, { ticker: "NVDA", kind: "feed" })).map((o) => o.priceE8)).toEqual(["18012500000"]);
+  });
+});
+
+describe("Hedera (SaucerSwap V2 pools)", () => {
+  const hedera = CHAINS.find((c) => c.chain.id === 296)!;
+  const H = (n: number): Address => getAddress(`0x${n.toString(16).padStart(40, "0")}`);
+  const [MUSDT, MNVDA, POOL, ORACLE, HBAR_ORACLE, BOT, NOISE] = [0x501a01, 0x501a02, 0x5c0001, 0x0c0001, 0x0c0002, 0xb0b001, 0xb0b002].map(H) as [
+    Address, Address, Address, Address, Address, Address, Address,
+  ];
+  const D_START = 25_000_000;
+  const hd = saucerChainDeploymentSchema.parse({
+    schemaVersion: 3,
+    venueType: "saucerswap-v2",
+    chainId: 296,
+    chainName: "hedera-testnet",
+    rpcAlias: "hedera_testnet",
+    deployedAtBlock: D_START,
+    deployer: H(0xd0d0),
+    deployerAccountId: "0.0.53456",
+    bot: BOT,
+    noiseTrader: NOISE,
+    quoteToken: MUSDT,
+    quoteTokenId: "0.0.5249537",
+    quoteSymbol: "mUSDT",
+    quoteDecimals: 6,
+    ethOracle: HBAR_ORACLE,
+    nativeSymbol: "HBAR",
+    saucerswap: { factory: H(0x1243ee), swapRouter: H(0x159398), quoterV2: H(0x1535b2), positionManager: H(0x13f618) },
+    lpFee: 3000,
+    tickSpacing: 60,
+    venueLimits: { paused: false, maxQuotePerSwap: "25000000000", maxStockPerSwap: "15300000000" },
+    tickers: ["NVDA"],
+    stocks: {
+      NVDA: {
+        ticker: "NVDA",
+        stockToken: MNVDA,
+        stockTokenId: "0.0.5249538",
+        stockSymbol: "mNVDA",
+        stockDecimals: 8,
+        stockOracle: ORACLE,
+        uiCompanion: H(0x0c0003),
+        pool: POOL,
+        currency0: MUSDT,
+        currency1: MNVDA,
+        stockIsCurrency0: false,
+        addedAtBlock: D_START + 2,
+      },
+    },
+  });
+  const hplan = planChain(hedera, hd, { ...env, INDEXER_CONFIRMATIONS: undefined });
+  const hctx = { chainId: 296, roles: hplan.roles, pools: hplan.pools, feedAssets: hplan.feedAssets, bot: hplan.bot, noiseTrader: hplan.noiseTrader };
+  const sqrt180 = sqrtPriceX96FromPriceE8(180_00000000n, false, 8);
+
+  it("plans one address stream per start block and no PoolManager init stream", () => {
+    expect(hplan.streams.map((s) => s.key)).toEqual([`logs@${D_START}`, `logs@${D_START + 2}`]);
+    expect(hplan.streams[1]!.addresses).toEqual([ORACLE, POOL]);
+    expect(hplan.pools.get(POOL.toLowerCase())).toEqual({ ticker: "NVDA", stockIsCurrency0: false, stockDecimals: 8 });
+    expect(hplan.rpcUrl).toBe("https://testnet.hashio.io/api");
+  });
+
+  it("decodes pool Initialize / Mint / Swap and the HBAR oracle; stock amounts in 18 decimals", () => {
+    const b = D_START + 10;
+    const logs = [
+      log(POOL, encodeEventTopics({ abi: V3_POOL_EVENTS, eventName: "Initialize" }) as Hex[], encodeAbiParameters([{ type: "uint160" }, { type: "int24" }], [sqrt180, 0]), b, tx(1)),
+      log(
+        POOL,
+        encodeEventTopics({ abi: V3_POOL_EVENTS, eventName: "Mint", args: { owner: H(0x13f618), tickLower: -887220, tickUpper: 887220 } }) as Hex[],
+        encodeAbiParameters([{ type: "address" }, { type: "uint128" }, { type: "uint256" }, { type: "uint256" }], [H(0x13f618), 10n ** 12n, 500_000_000_000n, 2_777_77777777n]),
+        b,
+        tx(2),
+      ),
+      // bot buys 1 mNVDA for 180.54 mUSDT: pool receives mUSDT (token0 +), pays mNVDA (token1 -)
+      log(
+        POOL,
+        encodeEventTopics({ abi: V3_POOL_EVENTS, eventName: "Swap", args: { sender: H(0x159398), recipient: BOT } }) as Hex[],
+        encodeAbiParameters(
+          [{ type: "int256" }, { type: "int256" }, { type: "uint160" }, { type: "uint128" }, { type: "int24" }],
+          [180_540_000n, -1_00000000n, sqrt180, 10n ** 12n, 0],
+        ),
+        b + 1,
+        tx(3),
+      ),
+      log(
+        HBAR_ORACLE,
+        encodeEventTopics({ abi: MOCK_ORACLE_EVENTS, eventName: "PriceUpdated", args: { roundId: 1n } }) as Hex[],
+        encodeAbiParameters([{ type: "int256" }, { type: "uint256" }], [4_750_000n, BigInt(T)]),
+        b + 1,
+        tx(4),
+      ),
+    ];
+    const rows = decodeChunk(hctx, logs, timesFor(logs));
+    expect(rows.inits).toHaveLength(1);
+    expect(Number(rows.inits![0]!.priceE8)).toBeCloseTo(180_00000000, -1);
+    expect(rows.inits![0]!.poolId).toBe(POOL.toLowerCase());
+    expect(rows.liquidity![0]).toMatchObject({ ticker: "NVDA", liquidityDelta: "1000000000000", amount0: "-500000000000", amount1: "-277777777777" });
+    expect(rows.swaps![0]).toMatchObject({
+      poolId: POOL.toLowerCase(),
+      side: "BUY",
+      trader: BOT,
+      traderLabel: "bot",
+      quoteAmount: "180540000",
+      stockAmount: "1000000000000000000",
+      amount1: "-100000000",
+    });
+    expect(Number(rows.swaps![0]!.priceE8)).toBeCloseTo(180_00000000, -1);
+    expect(rows.oracle![0]).toMatchObject({ kind: "mock-eth", ticker: "HBAR", priceE8: "4750000" });
+  });
+});
+
+describe("feed oracles from feed/oracles.json", () => {
+  it("reads the addresses and start blocks the feed launcher records", async () => {
+    const { feedOraclesFromFile } = await import("../src/config");
+    const { mkdtempSync, writeFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const path = await import("node:path");
+    const file = path.join(mkdtempSync(path.join(tmpdir(), "feed-")), "oracles.json");
+    writeFileSync(file, JSON.stringify({ "84532": { address: FEED.toLowerCase(), fromBlock: 123 } }));
+    expect(feedOraclesFromFile(file).get(84532)).toEqual({ address: getAddress(FEED), fromBlock: 123 });
+    expect(feedOraclesFromFile(path.join(tmpdir(), "missing-oracles.json")).size).toBe(0);
   });
 });

@@ -1,6 +1,8 @@
 import { encodeAbiParameters, encodeFunctionData, maxUint256, parseUnits, stringToHex } from "viem";
 import { erc20Abi, hookAbi, oracleAbi, routerAbi, scaledUiAbi, stateViewAbi } from "../chain/abis";
-import type { VenueClients } from "../chain/clients";
+import type { VenueClients, VenuePublicClient } from "../chain/clients";
+import { readSaucerVenue, saucerLimits } from "../chain/saucer";
+import type { V4VenueConfig } from "../config";
 import { QUOTE_DECIMALS } from "../config/assets";
 import { deviationBps, gapBps, priceE8FromSqrtPriceX96 } from "../math/price";
 import type { PriceSource, ReferencePrice } from "../price/priceApi";
@@ -12,6 +14,7 @@ import type { MarketSnapshot, OracleReading, VenueReadError, VenueSnapshot } fro
  */
 export async function readVenue(vc: VenueClients, bot: `0x${string}`): Promise<VenueSnapshot> {
   const { venue, publicClient } = vc;
+  if (venue.venueType === "saucerswap-v2") return readSaucerVenue({ venue, publicClient }, bot);
   const d = venue.deployment;
   const block = await publicClient.getBlock({ blockTag: "latest" });
   const blockNumber = block.number;
@@ -49,7 +52,7 @@ export async function readVenue(vc: VenueClients, bot: `0x${string}`): Promise<V
   const [gasPriceWei, botEth, l1FeeWeiPerSwap] = await Promise.all([
     publicClient.getGasPrice(),
     publicClient.getBalance({ address: bot, blockNumber }),
-    estimateSwapL1Fee(vc, bot),
+    estimateSwapL1Fee(venue, publicClient, bot),
   ]);
 
   const [sqrtPriceX96, tick, , lpFee] = slot0;
@@ -91,7 +94,9 @@ export async function readVenue(vc: VenueClients, bot: `0x${string}`): Promise<V
 export async function readHookState(
   vc: VenueClients,
 ): Promise<{ paused: boolean; maxQuotePerSwap: bigint; maxStockPerSwap: bigint }> {
-  const d = vc.venue.deployment;
+  const venue = vc.venue;
+  if (venue.venueType === "saucerswap-v2") return saucerLimits(venue);
+  const d = venue.deployment;
   const [paused, limits] = await vc.publicClient.multicall({
     allowFailure: false,
     contracts: [
@@ -122,8 +127,7 @@ function toOracleReading(stock: RoundData, eth: RoundData, blockTimestamp: bigin
  * Calldata size, not the amounts, drives this fee. 0 on chains without one (Ethereum Sepolia);
  * null if the estimate fails.
  */
-async function estimateSwapL1Fee(vc: VenueClients, bot: `0x${string}`): Promise<bigint | null> {
-  const { venue, publicClient } = vc;
+async function estimateSwapL1Fee(venue: V4VenueConfig, publicClient: VenuePublicClient, bot: `0x${string}`): Promise<bigint | null> {
   if (!venue.opStack) return 0n;
   const d = venue.deployment;
   try {

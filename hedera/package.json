@@ -1,0 +1,30 @@
+{
+  "name": "equitymesh-hedera",
+  "version": "0.1.0",
+  "private": true,
+  "description": "EquityMesh on Hedera testnet: HTS tokens, oracles, ERC-8056 companion and a SaucerSwap V2 pool (plan, then broadcast). Standalone package (not a root workspace): the Hedera SDK is installed only where the deploy runs.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "plan": "tsx src/cli.ts",
+    "deploy": "tsx src/cli.ts --broadcast",
+    "smoke": "tsx src/cli.ts --smoke",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@equitymesh/core": "file:../packages/core",
+    "@hashgraph/sdk": "^2.81.0",
+    "dotenv": "^18.0.10",
+    "viem": "^2.58.8",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

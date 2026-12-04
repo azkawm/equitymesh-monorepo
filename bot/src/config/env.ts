@@ -15,6 +15,8 @@ export const envSchema = z.object({
   BASE_SEPOLIA_RPC_URL: z.url().optional(),
   UNICHAIN_SEPOLIA_RPC_URL: z.url().optional(),
   SEPOLIA_RPC_URL: z.url().optional(),
+  /** Hedera JSON-RPC relay; only used when contracts/deployments/296.json exists. Default: Hashio. */
+  HEDERA_TESTNET_RPC_URL: z.url().optional(),
 
   // database (packages/db): every cycle is also written to SQLite for the API / dashboard.
   // Unset URL = <repo>/data/equitymesh.db. A database error never stops trading (cycles.jsonl stays).

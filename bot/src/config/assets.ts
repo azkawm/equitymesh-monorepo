@@ -29,6 +29,8 @@ export interface Assets {
 
 interface DeploymentAssets {
   chainName: string;
+  /** saucerswap-v2 venues (Hedera HTS) may use fewer stock decimals; the venue converts to STOCK_DECIMALS */
+  venueType?: string;
   quoteSymbol: string;
   quoteDecimals: number;
   stocks: Record<string, { stockSymbol: string; stockDecimals: number }>;
@@ -50,14 +52,16 @@ export function assetsOf(deployments: DeploymentAssets[], tickers: string[]): As
       throw new Error(`quote token symbols differ between venues: ${first.chainName} ${first.quoteSymbol}, ${d.chainName} ${d.quoteSymbol}`);
     }
     for (const [ticker, s] of Object.entries(d.stocks)) {
-      if (s.stockDecimals !== STOCK_DECIMALS) {
+      const ok = d.venueType === "saucerswap-v2" ? s.stockDecimals > 0 && s.stockDecimals <= STOCK_DECIMALS : s.stockDecimals === STOCK_DECIMALS;
+      if (!ok) {
         throw new Error(`${d.chainName}: ${ticker} has ${s.stockDecimals} decimals, this bot expects ${STOCK_DECIMALS}`);
       }
       const seen = stocks.get(ticker);
       if (seen && seen.symbol !== s.stockSymbol) {
         throw new Error(`${ticker} symbols differ between venues: ${seen.chainName} ${seen.symbol}, ${d.chainName} ${s.stockSymbol}`);
       }
-      if (!seen) stocks.set(ticker, { ticker, symbol: s.stockSymbol, decimals: s.stockDecimals, chainName: d.chainName });
+      // the bot's stock amounts are always in STOCK_DECIMALS units (venues convert at their boundary)
+      if (!seen) stocks.set(ticker, { ticker, symbol: s.stockSymbol, decimals: STOCK_DECIMALS, chainName: d.chainName });
     }
   }
   return {

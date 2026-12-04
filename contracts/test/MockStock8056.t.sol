@@ -5,6 +5,7 @@ import {Test} from "forge-std/Test.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {IERC165} from "@openzeppelin/contracts/utils/introspection/IERC165.sol";
 import {MockStock8056} from "../src/MockStock8056.sol";
+import {ScaledUIMultiplier} from "../src/ScaledUIMultiplier.sol";
 import {
     IScaledUIAmount,
     IScaledUIAmountNewUIMultiplier,
@@ -143,7 +144,7 @@ contract MockStock8056Test is Test {
 
     function test_RevertWhen_CancelWithNothingPending() public {
         vm.prank(owner);
-        vm.expectRevert(MockStock8056.NoPendingUpdate.selector);
+        vm.expectRevert(ScaledUIMultiplier.NoPendingUpdate.selector);
         stock.cancelUIMultiplierUpdate();
     }
 
@@ -153,19 +154,19 @@ contract MockStock8056Test is Test {
         stock.setUIMultiplier(2e18, at);
         vm.warp(at);
         vm.prank(owner);
-        vm.expectRevert(MockStock8056.NoPendingUpdate.selector);
+        vm.expectRevert(ScaledUIMultiplier.NoPendingUpdate.selector);
         stock.cancelUIMultiplierUpdate();
     }
 
     function test_RevertWhen_ZeroMultiplier() public {
         vm.prank(owner);
-        vm.expectRevert(MockStock8056.InvalidMultiplier.selector);
+        vm.expectRevert(ScaledUIMultiplier.InvalidMultiplier.selector);
         stock.setUIMultiplier(0, block.timestamp + 1);
     }
 
     function test_RevertWhen_EffectiveAtNotInFuture() public {
         vm.prank(owner);
-        vm.expectRevert(MockStock8056.EffectiveAtNotInFuture.selector);
+        vm.expectRevert(ScaledUIMultiplier.EffectiveAtNotInFuture.selector);
         stock.setUIMultiplier(2e18, block.timestamp);
     }
 

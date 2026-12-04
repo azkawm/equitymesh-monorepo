@@ -1,6 +1,7 @@
 import { quoterAbi } from "./abis";
 import type { VenueClients } from "./clients";
 import { zeroForOneFor } from "../math/swap";
+import { quoteSaucer } from "./saucer";
 
 /**
  * Live quote from the chain's V4Quoter. The quoter is not a view function (it simulates the
@@ -8,14 +9,16 @@ import { zeroForOneFor } from "../math/swap";
  * Runs through the pool's hook, so a paused hook makes the quote fail.
  */
 export async function quoteExactIn(vc: VenueClients, quoteToStock: boolean, amountIn: bigint): Promise<bigint> {
-  const d = vc.venue.deployment;
+  const venue = vc.venue;
+  if (venue.venueType === "saucerswap-v2") return quoteSaucer({ venue, publicClient: vc.publicClient }, quoteToStock, amountIn);
+  const d = venue.deployment;
   const { result } = await vc.publicClient.simulateContract({
     address: d.quoter,
     abi: quoterAbi,
     functionName: "quoteExactInputSingle",
     args: [
       {
-        poolKey: vc.venue.poolKey,
+        poolKey: venue.poolKey,
         zeroForOne: zeroForOneFor(d.stockIsCurrency0, quoteToStock),
         exactAmount: amountIn,
         hookData: "0x",
