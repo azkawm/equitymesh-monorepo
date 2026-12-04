@@ -2,7 +2,7 @@
 
 Reads EquityMesh contract events from Base Sepolia, Unichain Sepolia and Sepolia with
 `eth_getLogs` and writes them to the shared SQLite database (`packages/db`), next to the bot's
-cycles. The web API (`web/`, see [docs/API.md](../docs/API.md)) serves them to the dashboard.
+cycles. The dashboard's API (`dashboard/app/api`, see [docs/API.md](../docs/API.md)) serves them.
 Read-only: it needs RPC URLs, never a private key.
 
 ```bash

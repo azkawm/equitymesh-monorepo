@@ -1,16 +1,18 @@
 # EquityMesh read-only API (for the dashboard)
 
-Served by the Next.js app in `web/` (route handlers under `web/app/api`). Read-only, no login: it
+Served by the dashboard's Next.js app (`dashboard/`, route handlers under `dashboard/app/api`). Read-only, no login: it
 only reads the SQLite database the bot and the indexer write. The dashboard pages live in
-the same app, so calls are same-origin: `fetch("/api/markets")`.
+the same app, so calls are same-origin: `fetch("/api/markets")`. Server components can also skip HTTP
+and call the same queries directly: `import { listCycles } from "@equitymesh/db"` (that is what the
+routes do; see `dashboard/app/api` and `dashboard/lib/server`).
 
 ```bash
-npm run web:dev        # http://127.0.0.1:3001 (hot reload)
-npm run web:build && npm run web:start
+npm run dashboard:dev     # http://localhost:3001 (hot reload)
+npm run dashboard:build && npm run dashboard:start
 ```
 
 Data appears once the bot has run (`npm run bot`, or `npm run bot:once`). The database is
-`<repo>/data/equitymesh.db` unless `DATABASE_URL` is set (`web/.env.example`).
+`<repo>/data/equitymesh.db` unless `DATABASE_URL` is set (`dashboard/.env.example`).
 
 ## Conventions
 
