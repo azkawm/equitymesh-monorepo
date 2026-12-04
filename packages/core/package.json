@@ -1,0 +1,23 @@
+{
+  "name": "@equitymesh/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "EquityMesh shared code: token decimals, pool price math, deployment files (bot, indexer, web)",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./price": "./src/price.ts",
+    "./deployments": "./src/deployments.ts",
+    "./units": "./src/units.ts"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "viem": "^2.58.8",
+    "zod": "^4.6.7"
+  }
+}

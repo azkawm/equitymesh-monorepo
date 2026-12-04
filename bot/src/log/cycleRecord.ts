@@ -33,7 +33,7 @@ const s = (v: bigint | null | undefined): string | null => (v === null || v === 
 const iso = (unixSec: bigint | null): string | null => (unixSec === null ? null : new Date(Number(unixSec) * 1000).toISOString());
 
 function oracleJson(o: OracleReading) {
-  return { stockPriceE8: o.stockPriceE8.toString(), ethPriceE8: o.ethPriceE8.toString(), updatedAt: iso(o.updatedAt), ageSec: o.ageSec, source: o.source };
+  return { stockPriceE8: o.stockPriceE8.toString(), ethPriceE8: o.ethPriceE8.toString(), updatedAt: iso(o.updatedAt), ageSec: o.ageSec, source: o.source, provider: o.provider ?? null };
 }
 
 function venueJson(v: VenueSnapshot) {

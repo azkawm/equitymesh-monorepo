@@ -12,6 +12,8 @@ export interface OracleReading {
   ageSec: number; // onchain: block timestamp - updatedAt; api: wall clock - API calculation time
   /** Where stockPriceE8 / updatedAt come from. ethPriceE8 is always the chain's ETH oracle. */
   source: "onchain" | "api";
+  /** API only: the upstream data provider the API names (e.g. "twelve_data", "simulation"), else null. */
+  provider?: string | null;
 }
 
 export interface VenueSnapshot {

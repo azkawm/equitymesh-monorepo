@@ -157,6 +157,7 @@ export function withReferencePrice(v: VenueSnapshot, ref: ReferencePrice, nowSec
     updatedAt: ref.calculatedAt,
     ageSec: Number(age),
     source: "api",
+    provider: ref.provider,
   };
   return { ...v, oracle, deviationBps: deviationBps(v.midPriceE8, ref.priceE8) };
 }

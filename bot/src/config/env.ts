@@ -16,6 +16,12 @@ export const envSchema = z.object({
   UNICHAIN_SEPOLIA_RPC_URL: z.url().optional(),
   SEPOLIA_RPC_URL: z.url().optional(),
 
+  // database (packages/db): every cycle is also written to SQLite for the API / dashboard.
+  // Unset URL = <repo>/data/equitymesh.db. A database error never stops trading (cycles.jsonl stays).
+  DB_ENABLED: bool.default(true),
+  DATABASE_URL: z.string().min(1).optional(),
+  DATABASE_AUTH_TOKEN: z.string().min(1).optional(),
+
   // execution
   DRY_RUN: bool.default(true),
   CYCLE_INTERVAL_SEC: int(1).default(15),
@@ -29,9 +35,12 @@ export const envSchema = z.object({
   MARKET_HOURS: z.enum(["enforce", "off"]).default("enforce"),
 
   // reference price for the risk engine: price API (default) or each chain's MockOracle.
-  // The API is GET <PRICE_API_BASE_URL>/<TICKER>; the default is the local stub (npm run price-stub).
+  // equity-oracle: GET <base>/api/v1/prices/symbol/<PRICE_API_EXCHANGE>/<TICKER> (the team's price feed,
+  // default base http://127.0.0.1:3000); torontox: GET <base>/<TICKER> (default: the local stub).
   PRICE_SOURCE: z.enum(["api", "onchain"]).default("api"),
-  PRICE_API_BASE_URL: z.url().default("http://127.0.0.1:8787/api/v1/oracle"),
+  PRICE_API_FORMAT: z.enum(["equity-oracle", "torontox"]).default("equity-oracle"),
+  PRICE_API_BASE_URL: z.url().optional(),
+  PRICE_API_EXCHANGE: z.string().regex(/^[A-Z0-9]{1,20}$/, "upper-case exchange code, e.g. NASDAQ").default("NASDAQ"),
   PRICE_API_QUOTE: z.string().min(1).default("USD"),
 
   // risk policy (BOT_SPEC.md section 6). Amounts are whole quote tokens (USD).

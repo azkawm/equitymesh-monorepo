@@ -16,6 +16,8 @@
     "price-stub": "tsx src/cli/priceStub.ts"
   },
   "dependencies": {
+    "@equitymesh/core": "*",
+    "@equitymesh/db": "*",
     "dotenv": "^18.0.10",
     "viem": "^2.58.8",
     "zod": "^4.6.7"

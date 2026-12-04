@@ -1,0 +1,99 @@
+import { importCycleLines, openDb, recordCycle, type CycleRecordJson, type Db, type MarketViewJson } from "@equitymesh/db";
+import { existsSync, readFileSync } from "node:fs";
+import type { Env } from "../config/env";
+import type { MarketSnapshot } from "../monitor/types";
+import type { CycleRecord } from "./cycleRecord";
+
+/**
+ * Writes each cycle to the shared SQLite database (packages/db) next to cycles.jsonl.
+ * cycles.jsonl stays the source of truth: on startup the database imports any records it is
+ * missing, and a database error only prints a warning; it never stops or delays trading.
+ */
+export interface DbSink {
+  /** Where it writes, for the banner. */
+  label: string;
+  record(record: CycleRecord, snapshots: MarketSnapshot[]): Promise<void>;
+  close(): void;
+}
+
+/** Live view of one stock for the dashboard (market_latest), from the bot's snapshot. */
+export function toMarketView(s: MarketSnapshot): MarketViewJson {
+  return {
+    ticker: s.ticker,
+    stockSymbol: s.stockSymbol,
+    takenAt: s.takenAt.toISOString(),
+    gapBps: s.gapBps,
+    cheapestChainId: s.cheapestChainId,
+    richestChainId: s.richestChainId,
+    priceError: s.priceError,
+    reference: s.oracle
+      ? {
+          stockPriceE8: s.oracle.stockPriceE8.toString(),
+          ethPriceE8: s.oracle.ethPriceE8.toString(),
+          updatedAt: new Date(Number(s.oracle.updatedAt) * 1000).toISOString(),
+          ageSec: s.oracle.ageSec,
+          source: s.oracle.source,
+          provider: s.oracle.provider ?? null,
+        }
+      : null,
+    venues: s.venues.map((v) => ({
+      chainId: v.chainId,
+      name: v.name,
+      blockNumber: Number(v.blockNumber),
+      poolId: v.poolId,
+      midPriceE8: v.midPriceE8.toString(),
+      deviationBps: v.deviationBps,
+      paused: v.hook.paused,
+      lpFee: v.lpFee,
+      liquidity: v.liquidity.toString(),
+      maxQuotePerSwap: v.hook.maxQuotePerSwap.toString(),
+      maxStockPerSwap: v.hook.maxStockPerSwap.toString(),
+      gasPriceWei: v.gas.gasPriceWei.toString(),
+      bot: { quote: v.bot.quote.toString(), stock: v.bot.stock.toString(), eth: v.bot.eth.toString() },
+    })),
+    errors: s.errors.map((e) => ({ ...e })),
+  };
+}
+
+const describeUrl = (url: string | undefined) => (url === undefined ? "data/equitymesh.db" : url.replace(/\/\/[^@/]*@/, "//***@"));
+
+/**
+ * Opens the database and imports cycles.jsonl records it does not have yet.
+ * Returns null (and prints why) when disabled or when the database cannot be opened.
+ */
+export async function openDbSink(env: Env, logFile: string, warn: (msg: string) => void = console.warn): Promise<DbSink | null> {
+  if (!env.DB_ENABLED) return null;
+  let db: Db;
+  try {
+    db = await openDb({ url: env.DATABASE_URL, authToken: env.DATABASE_AUTH_TOKEN });
+  } catch (err) {
+    warn(`  db: not available (${(err as Error).message}); continuing with cycles.jsonl only`);
+    return null;
+  }
+  let label = describeUrl(env.DATABASE_URL);
+  if (existsSync(logFile)) {
+    try {
+      const r = await importCycleLines(db, readFileSync(logFile, "utf8"));
+      label += ` (synced ${r.imported} cycles from cycles.jsonl${r.skippedOtherSchema ? `, ${r.skippedOtherSchema} older-format skipped` : ""})`;
+    } catch (err) {
+      warn(`  db: importing cycles.jsonl failed (${(err as Error).message}); new cycles are still written`);
+    }
+  }
+
+  let failures = 0;
+  return {
+    label,
+    async record(record, snapshots) {
+      try {
+        await recordCycle(db, record as unknown as CycleRecordJson, snapshots.map(toMarketView));
+        if (failures > 0) warn(`  db: writing again after ${failures} failed cycle(s); restart the bot to backfill them`);
+        failures = 0;
+      } catch (err) {
+        failures++;
+        // first failure and then every 20th, so a broken database does not flood the console
+        if (failures === 1 || failures % 20 === 0) warn(`  db: cycle not written (${(err as Error).message}); cycles.jsonl has it`);
+      }
+    },
+    close: () => db.close(),
+  };
+}
