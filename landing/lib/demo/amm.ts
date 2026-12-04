@@ -3,7 +3,7 @@
 
 export type Pool = {
   stock: number; // stock token reserve
-  quote: number; // USDC reserve
+  quote: number; // mUSDT reserve
 };
 
 export type TradeInputs = {
@@ -11,8 +11,8 @@ export type TradeInputs = {
   sellPool: Pool;
   feeRate: number; // per pool, e.g. 0.003
   quantity: number; // stock tokens per leg
-  fixedCosts: number; // USDC, everything outside the pools
-  reference: number; // reference price, USDC per token
+  fixedCosts: number; // mUSDT, everything outside the pools
+  reference: number; // reference price, mUSDT per token
 };
 
 export const spot = (p: Pool) => p.quote / p.stock;
@@ -20,10 +20,10 @@ export const spot = (p: Pool) => p.quote / p.stock;
 /** Midpoint spread in percent: |a - b| / ((a + b) / 2) * 100 */
 export const spread = (a: number, b: number) => (Math.abs(a - b) / ((a + b) / 2)) * 100;
 
-/** USDC needed to take `q` tokens out of the pool, fee charged on the input. */
+/** mUSDT needed to take `q` tokens out of the pool, fee charged on the input. */
 export const quoteInForExactOut = (p: Pool, q: number, fee: number) => (p.quote * q) / ((p.stock - q) * (1 - fee));
 
-/** USDC received for selling `q` tokens into the pool, fee charged on the input. */
+/** mUSDT received for selling `q` tokens into the pool, fee charged on the input. */
 export const quoteOutForExactIn = (p: Pool, q: number, fee: number) => {
   const g = 1 - fee;
   return (p.quote * g * q) / (p.stock + g * q);

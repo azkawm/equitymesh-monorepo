@@ -16,7 +16,7 @@ function MarketMap() {
   return (
     <figure className="m-0 rounded-md border border-border bg-canvas p-4 sm:p-5">
       <figcaption className="mb-4 flex items-center justify-between font-mono text-xs text-muted">
-        <span>Registry · mMTLA / mIDR</span>
+        <span>Registry · 4 Stocks / mUSDT</span>
         <span>Testnet</span>
       </figcaption>
       <ul className="grid gap-3 sm:grid-cols-3">
@@ -29,7 +29,7 @@ function MarketMap() {
               <span className="h-px flex-1 bg-border-strong" />
               <span className="size-2.5 rounded-[2px] border border-primary" />
             </div>
-            <p className="mt-2 font-mono text-xs text-muted">v4 pool + hook</p>
+            <p className="mt-2 font-mono text-xs text-muted">4 v4 pools + hook</p>
           </li>
         ))}
       </ul>

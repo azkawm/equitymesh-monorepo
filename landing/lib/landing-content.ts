@@ -79,10 +79,10 @@ export const system = {
       visual: "Registry Record",
       // Source: contracts/deployments/<chainId>.json
       record: [
-        { k: "asset", v: "mMTLA (mock of IDX: MTLA)" },
-        { k: "quote", v: "mIDR, 2 decimals" },
+        { k: "assets", v: "mAAPL · mMSFT · mNVDA · mZM (mock US stocks)" },
+        { k: "quote", v: "mUSDT, 6 decimals" },
         { k: "deployments", v: "84532 · 1301 · 11155111" },
-        { k: "venue", v: "Uniswap v4 pool + EquityMesh hook" },
+        { k: "venue", v: "Uniswap v4 pool + EquityMesh hook, per stock" },
       ],
       note: "Today the registry is the set of deployment files the bot reads. An issuer-facing registry is planned.",
     },
@@ -95,7 +95,7 @@ export const system = {
       record: [
         { k: "venues", v: "Base Sepolia · Unichain Sepolia · Sepolia" },
         { k: "reads", v: "mid price, depth, hook limits, pause flag" },
-        { k: "reference", v: "TorontoX MTLA/IDR price API" },
+        { k: "reference", v: "price API, one USD price per ticker" },
         { k: "cadence", v: "one cycle every 15 s" },
       ],
       note: "Quotes come from the pools themselves, so the agent sees what a trade would actually fill at.",
@@ -162,14 +162,14 @@ export const demo = {
     "write the report",
   ],
   disclaimer:
-    "Runs locally in your browser. No wallet, no network calls, no transactions. Pool sizes and prices are illustrative, in USD for mSTOCK, the dollar-quoted mock from the earlier deployment.",
+    "Runs locally in your browser. No wallet, no network calls, no transactions. Pool sizes and prices are illustrative, quoted in USD like the mUSDT pools.",
 };
 
 // Source: docs/ARCHITECTURE.md §3.5. Amounts are in mUSD from the previous deployment.
 export const firstTrade = {
   date: "2026-11-30",
   title: "The Same Loop, Run Once on Public Testnets.",
-  body: "Before the move to mMTLA / mIDR, the bot ran this exact cycle against live pools: dry run first, then both legs for real.",
+  body: "On an earlier mUSD deployment, the bot ran this exact cycle against live pools: dry run first, then both legs for real.",
   facts: [
     { k: "Route", v: "Buy Unichain Sepolia, sell Base Sepolia" },
     { k: "Size", v: "3,458.20 mUSD" },
@@ -244,7 +244,7 @@ export const developers = {
   modules: [
     { name: "Issuer Console", status: "planned", where: "not started" },
     { name: "Registry & Eligibility", status: "partial", where: "contracts/deployments/*.json" },
-    { name: "Market Intelligence", status: "live", where: "bot/src/monitor, TorontoX reference" },
+    { name: "Market Intelligence", status: "live", where: "bot/src/monitor, price API reference" },
     { name: "Agent Runtime", status: "partial", where: "baseline-v1 live, AI strategy planned" },
     { name: "Risk Validation", status: "live", where: "bot/src/risk, 8 checks" },
     { name: "Execution Adapters", status: "live", where: "EquityMeshRouter + hook, 3 testnets" },
