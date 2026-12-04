@@ -1,4 +1,4 @@
-import { PRICE_DECIMALS, QUOTE_DECIMALS, STOCK_DECIMALS } from "../config/assets";
+import { PRICE_DECIMALS, QUOTE_DECIMALS, STOCK_DECIMALS } from "./units";
 
 /**
  * Price math for the stock (18 decimals) / quote token (6 decimals) pools, e.g. mNVDA / mUSDT.

@@ -1,0 +1,25 @@
+{
+  "name": "@equitymesh/db",
+  "version": "0.1.0",
+  "private": true,
+  "description": "EquityMesh SQLite schema, writes and dashboard queries (shared by bot, indexer, web)",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.18.0"
+  }
+}

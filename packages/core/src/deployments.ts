@@ -2,7 +2,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { getAddress, type Address, type Hex } from "viem";
 import { z } from "zod";
-import { DEPLOYMENTS_DIR } from "./paths";
+import { fileURLToPath } from "node:url";
+
+/** <repo>/contracts/deployments, the files DeploymentLib.sol writes. */
+export const DEPLOYMENTS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../contracts/deployments");
 
 const address = z
   .string()
