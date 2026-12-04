@@ -1,0 +1,283 @@
+@import "tailwindcss";
+
+/* Neutral black base (owner direction, replacing the brief's navy); blue and cyan
+   stay as the only hues so they read as signal. Text pairs verified for WCAG AA
+   against canvas, surface and surface-raised (lowest 5.71:1); border is decorative
+   only, and border-strong (3.45:1 or better) marks the edges of interactive controls. */
+@theme {
+  --color-canvas: #050505;
+  --color-surface: #0d0d0e;
+  --color-surface-raised: #151517;
+  --color-border: #26262a;
+  --color-border-strong: #6b6b73;
+  --color-text: #f5f5f4;
+  --color-muted: #a1a1a6;
+  --color-primary: #548cff;
+  --color-signal: #55dde0;
+  --color-success: #57d6a0;
+  --color-warning: #f2bc65;
+  --color-danger: #f27782;
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", monospace;
+
+  /* Height-capped too, so the CTAs stay in the first viewport on short laptop screens. */
+  --text-h1: clamp(2.75rem, min(6.2vw, 9.5svh), 5.75rem);
+  --text-h2: clamp(2.125rem, 4vw, 3.75rem);
+
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+@layer base {
+  html {
+    background: var(--color-canvas);
+    color: var(--color-text);
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    line-height: 1.6;
+    font-feature-settings: "ss01";
+    overflow-x: clip;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--color-signal) 35%, transparent);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-signal);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.045em;
+    line-height: 1.02;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+}
+
+@layer components {
+  /* Identity motif: corner brackets on framed panels, like registration marks
+     on a technical drawing. Used on panels that hold evidence or live state. */
+  .bracketed {
+    position: relative;
+  }
+  .bracketed::before,
+  .bracketed::after {
+    content: "";
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    pointer-events: none;
+    border-color: var(--color-muted);
+  }
+  .bracketed::before {
+    top: -1px;
+    left: -1px;
+    border-top: 1px solid;
+    border-left: 1px solid;
+  }
+  .bracketed::after {
+    bottom: -1px;
+    right: -1px;
+    border-bottom: 1px solid;
+    border-right: 1px solid;
+  }
+
+  /* Owner-approved override (R-07): the dotted plane the mesh sits on.
+     Only used in the hero and the closing band, so it bookends the page. */
+  .dot-plane {
+    background-image: radial-gradient(circle at 1px 1px, rgb(161 161 166 / 0.14) 1px, transparent 0);
+    background-size: 24px 24px;
+  }
+
+  /* Hover layer for .dot-plane (dot-glow.tsx): the same grid in signal color,
+     masked to a soft circle around the pointer. Hidden until a mouse enters. */
+  .dot-glow {
+    --mx: -999px;
+    --my: -999px;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    visibility: hidden;
+    opacity: 0;
+    /* Silver dot plus a soft halo around it. Drawn at the tile center and shifted
+       by -11px so each dot lands on .dot-plane's 1px,1px point without the halo
+       being clipped at the tile edge. */
+    background-image:
+      radial-gradient(circle at 12px 12px, rgb(232 233 236) 1.5px, transparent 2px),
+      radial-gradient(circle at 12px 12px, rgb(232 233 236 / 0.22) 0, rgb(232 233 236 / 0.08) 3px, transparent 6px);
+    background-size: 24px 24px;
+    background-position: -11px -11px;
+    /* small spotlight with a long, gradual falloff so the edge never reads as a ring */
+    -webkit-mask-image: radial-gradient(
+      130px circle at var(--mx) var(--my),
+      #000 0%,
+      rgb(0 0 0 / 0.8) 20%,
+      rgb(0 0 0 / 0.45) 45%,
+      rgb(0 0 0 / 0.15) 72%,
+      transparent 100%
+    );
+    mask-image: radial-gradient(
+      130px circle at var(--mx) var(--my),
+      #000 0%,
+      rgb(0 0 0 / 0.8) 20%,
+      rgb(0 0 0 / 0.45) 45%,
+      rgb(0 0 0 / 0.15) 72%,
+      transparent 100%
+    );
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Section reveal: content is visible by default and only hidden once JS has
+     confirmed it can reveal it again, so nothing depends on animation. */
+  .js .reveal:not(.is-in) {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  .reveal {
+    transition:
+      opacity 450ms var(--ease-out-quart),
+      transform 450ms var(--ease-out-quart);
+  }
+
+  .hero-in {
+    animation: hero-in 600ms var(--ease-out-quart) both;
+  }
+
+  /* H1 lines rise out of a mask. Pure CSS so it starts on first paint, not on
+     hydration: the headline is never held back waiting for JS. */
+  .line-mask {
+    display: block;
+    overflow: hidden;
+    padding-bottom: 0.08em; /* keeps descenders inside the mask */
+    margin-bottom: -0.08em;
+  }
+  .line-mask > span {
+    display: block;
+    animation: line-up 700ms var(--ease-out-quart) both;
+  }
+  .line-mask:nth-child(2) > span,
+  .line-mask:nth-child(3) > span {
+    animation-delay: 90ms;
+  }
+
+  /* Hero mesh parts wait for the GSAP build-in (market-mesh.tsx). If JS never
+     arrives, the failsafe shows them after 2.5s; once GSAP arms the panel it
+     takes over and the failsafe is cancelled. */
+  .js [data-mesh-part] {
+    opacity: 0;
+    animation: mesh-failsafe 0s 2.5s forwards;
+  }
+  .js .mesh-armed [data-mesh-part] {
+    animation: none;
+  }
+
+  /* Short state-change motion: content that replaces other content (a new
+     protocol step, a new trace line, a resolved policy check, a result). */
+  .swap-in {
+    animation: swap-in 220ms var(--ease-out-quart) both;
+  }
+  .line-in {
+    animation: swap-in 180ms var(--ease-out-quart) both;
+  }
+
+  /* Press feedback for buttons and button-like links. */
+  .press {
+    transition:
+      transform 120ms var(--ease-out-quart),
+      background-color 150ms,
+      border-color 150ms,
+      color 150ms;
+  }
+  .press:active:not([disabled]):not([aria-disabled="true"]) {
+    transform: scale(0.97);
+  }
+
+  /* Scrolled nav: the one frosted surface on the page, so content passing
+     under it stays legible without a hard cut. Solid where blur is
+     unsupported or reduced transparency is requested. */
+  .nav-glass {
+    background: rgb(5 5 5 / 0.72);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    backdrop-filter: blur(14px) saturate(140%);
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .nav-glass {
+      background: var(--color-canvas);
+    }
+  }
+}
+
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes line-up {
+  from {
+    transform: translateY(105%);
+  }
+}
+
+@keyframes mesh-failsafe {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes swap-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .nav-glass {
+    background: var(--color-canvas);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .js .reveal:not(.is-in) {
+    opacity: 1;
+    transform: none;
+  }
+  .js [data-mesh-part] {
+    opacity: 1;
+    animation: none;
+  }
+  .reveal,
+  .hero-in,
+  .line-mask > span,
+  .swap-in,
+  .line-in {
+    transition: none;
+    animation: none;
+  }
+  .press:active:not([disabled]) {
+    transform: none;
+  }
+}

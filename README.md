@@ -15,8 +15,9 @@ The live pools trade **mMTLA** (a mock of the IDX stock MTLA, 700 IDR) against *
 |---|---|---|
 | [`contracts/`](contracts/) | MockIDR, MockStock8056 (ERC-8056), MockOracle, EquityMeshHook, EquityMeshRouter; deploy/demo scripts; unit + fork tests; `deployments/<chainId>.json` | Foundry, Solidity 0.8.26 |
 | [`bot/`](bot/) | Off-chain arbitrage bot: monitor, strategy, risk engine, executor, circuit breaker, `logs/cycles.jsonl` | TypeScript, viem, zod, vitest |
+| [`landing/`](landing/) | Public landing page with a local agent-demo simulation (`npm run landing:dev`) | Next.js 16, Tailwind CSS 4 |
 | [`docs/`](docs/) | [Architecture](docs/ARCHITECTURE.md), [bot spec](docs/BOT_SPEC.md) (log format, failed-leg policy, strategy/AI interface), [project brief](docs/PROJECT_BRIEF.md) | Markdown + Mermaid |
-| `dashboard/` | Planned: reads `bot/logs/cycles.jsonl` | — |
+| [`dashboard/`](dashboard/) | Operator web app, UI scaffold on mock data; will read `bot/logs/cycles.jsonl` (`npm run dashboard:dev`) | Next.js 16, Tailwind CSS 4 |
 
 ```mermaid
 flowchart LR
@@ -24,7 +25,7 @@ flowchart LR
     BOT --> B["Base Sepolia<br/>Router → PoolManager → Hook"]
     BOT --> S["Ethereum Sepolia<br/>Router → PoolManager → Hook"]
     DEP[("contracts/deployments/*.json")] -.->|"addresses"| BOT
-    BOT --> LOG[("bot/logs/cycles.jsonl")] -.-> DASH["dashboard/ (planned)"]
+    BOT --> LOG[("bot/logs/cycles.jsonl")] -.-> DASH["dashboard/ (mock UI, not wired yet)"]
 ```
 
 ## Quick start
