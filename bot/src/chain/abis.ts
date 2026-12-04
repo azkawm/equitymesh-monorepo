@@ -56,3 +56,22 @@ export const scaledUiAbi = parseAbi([
 ]);
 
 export { erc20Abi } from "viem";
+
+// ---------------------------------------------------------------------------------------------
+// SaucerSwap V2 (Hedera; a Uniswap v3 fork). Paths: tokenIn (20 bytes) | fee (3 bytes) | tokenOut.
+// ---------------------------------------------------------------------------------------------
+
+export const saucerQuoterAbi = parseAbi([
+  "function quoteExactInput(bytes path, uint256 amountIn) returns (uint256 amountOut, uint160[] sqrtPriceX96AfterList, uint32[] initializedTicksCrossedList, uint256 gasEstimate)",
+]);
+
+export const saucerRouterAbi = parseAbi([
+  "struct ExactInputParams { bytes path; address recipient; uint256 deadline; uint256 amountIn; uint256 amountOutMinimum; }",
+  "function exactInput(ExactInputParams params) payable returns (uint256 amountOut)",
+]);
+
+/** Pool reads + the Swap event (amounts are the POOL's deltas: positive = paid into the pool). slot0 is decoded by hand. */
+export const v3PoolAbi = parseAbi([
+  "function liquidity() view returns (uint128)",
+  "event Swap(address indexed sender, address indexed recipient, int256 amount0, int256 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick)",
+]);

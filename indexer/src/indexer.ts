@@ -53,7 +53,7 @@ export class ChainIndexer {
       feedAssets: plan.feedAssets,
       bot: plan.bot,
       noiseTrader: plan.noiseTrader,
-      poolManager: plan.deployment.poolManager,
+      poolManager: plan.deployment.venueType === "uniswap-v4" ? plan.deployment.poolManager : undefined,
     };
   }
 

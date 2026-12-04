@@ -16,3 +16,6 @@ Thumbs.db
 
 # Shared SQLite database (bot, indexer, web)
 /data/
+
+# Hedera deploy progress (hedera/src/deploy.ts); addresses only, local to the machine that deploys
+/hedera/state/

@@ -32,9 +32,11 @@ const stockSchema = z.object({
   addedAtBlock: z.number().int(),
 });
 
-/** Shape of contracts/deployments/<chainId>.json, written by DeployEquityMesh.s.sol / AddStock.s.sol. */
-export const chainDeploymentSchema = z.object({
+/** Uniswap v4 chains: contracts/deployments/<chainId>.json, written by DeployEquityMesh.s.sol / AddStock.s.sol. */
+export const v4ChainDeploymentSchema = z.object({
   schemaVersion: z.literal(DEPLOYMENT_SCHEMA_VERSION),
+  /** absent in files written by the Foundry scripts */
+  venueType: z.literal("uniswap-v4").default("uniswap-v4"),
   chainId: z.number().int(),
   chainName: z.string(),
   rpcAlias: z.string(),
@@ -57,13 +59,79 @@ export const chainDeploymentSchema = z.object({
   stocks: z.record(z.string(), stockSchema),
 });
 
-export type ChainDeployment = z.infer<typeof chainDeploymentSchema>;
+const hederaId = z.string().regex(/^\d+\.\d+\.\d+$/, "not a Hedera id (0.0.x)");
+const uintString = z.string().regex(/^\d+$/, "integer string");
+
+const saucerStockSchema = z.object({
+  ticker: z.string().min(1),
+  /** HTS token, EVM (long-zero) address */
+  stockToken: address,
+  stockTokenId: hederaId,
+  stockSymbol: z.string().min(1),
+  stockDecimals: z.number().int(),
+  stockOracle: address,
+  /** ERC-8056 companion (StockUIMultiplier) for the HTS token */
+  uiCompanion: address,
+  /** SaucerSwap V2 pool contract */
+  pool: address,
+  currency0: address,
+  currency1: address,
+  stockIsCurrency0: z.boolean(),
+  addedAtBlock: z.number().int(),
+});
+
+/**
+ * Hedera (SaucerSwap V2, a Uniswap v3 fork) chains: contracts/deployments/296.json, written by the
+ * hedera/ deploy script. No hook: pause and per-swap limits are bot-side settings (venueLimits).
+ */
+export const saucerChainDeploymentSchema = z.object({
+  schemaVersion: z.literal(DEPLOYMENT_SCHEMA_VERSION),
+  venueType: z.literal("saucerswap-v2"),
+  chainId: z.number().int(),
+  chainName: z.string(),
+  rpcAlias: z.string(),
+  deployedAtBlock: z.number().int(),
+  deployer: address,
+  deployerAccountId: hederaId,
+  bot: address,
+  noiseTrader: address,
+  quoteToken: address,
+  quoteTokenId: hederaId,
+  quoteSymbol: z.string().min(1),
+  quoteDecimals: z.number().int(),
+  /** native gas token / USD MockOracle (HBAR on Hedera), 8 decimals; named like the EVM chains' ETH oracle */
+  ethOracle: address,
+  nativeSymbol: z.string().min(1),
+  saucerswap: z.object({ factory: address, swapRouter: address, quoterV2: address, positionManager: address }),
+  lpFee: z.number().int(),
+  tickSpacing: z.number().int(),
+  /** bot-side venue limits (no hook): quote in mUSDT raw units, stock in the stock token's raw units; "0" = unlimited */
+  venueLimits: z.object({ paused: z.boolean(), maxQuotePerSwap: uintString, maxStockPerSwap: uintString }),
+  tickers: z.array(z.string().min(1)),
+  stocks: z.record(z.string(), saucerStockSchema),
+});
+
+export const chainDeploymentSchema = z.union([saucerChainDeploymentSchema, v4ChainDeploymentSchema]);
+
+export type V4ChainDeployment = z.infer<typeof v4ChainDeploymentSchema>;
+export type SaucerChainDeployment = z.infer<typeof saucerChainDeploymentSchema>;
+export type ChainDeployment = V4ChainDeployment | SaucerChainDeployment;
 
 /**
  * One stock's pool on one chain plus the shared contracts: the view the monitor, risk engine
  * and executor work with (one "market" = one stock across all venues).
  */
-export type Deployment = Omit<ChainDeployment, "schemaVersion" | "tickers" | "stocks"> & z.infer<typeof stockSchema>;
+export type V4Deployment = Omit<V4ChainDeployment, "schemaVersion" | "tickers" | "stocks"> & z.infer<typeof stockSchema>;
+export type SaucerDeployment = Omit<SaucerChainDeployment, "schemaVersion" | "tickers" | "stocks"> & z.infer<typeof saucerStockSchema>;
+export type Deployment = V4Deployment | SaucerDeployment;
+
+export const isSaucer = <T extends { venueType: string }>(d: T): d is Extract<T, { venueType: "saucerswap-v2" }> =>
+  d.venueType === "saucerswap-v2";
+
+/** Pool identifier used in logs and the database: the v4 PoolId, or the SaucerSwap pool address. */
+export function poolIdOf(d: Deployment): Hex {
+  return d.venueType === "saucerswap-v2" ? (d.pool.toLowerCase() as Hex) : d.poolId;
+}
 
 export interface PoolKey {
   currency0: Address;
@@ -73,7 +141,7 @@ export interface PoolKey {
   hooks: Address;
 }
 
-export function poolKeyOf(d: Deployment): PoolKey {
+export function poolKeyOf(d: V4Deployment): PoolKey {
   return { currency0: d.currency0, currency1: d.currency1, fee: d.lpFee, tickSpacing: d.tickSpacing, hooks: d.hook };
 }
 
@@ -82,7 +150,7 @@ export function stockDeployment(c: ChainDeployment, ticker: string): Deployment 
   const s = c.stocks[ticker];
   if (!s) return null;
   const { schemaVersion: _v, tickers: _t, stocks: _s, ...shared } = c;
-  return { ...shared, ...s };
+  return { ...shared, ...s } as Deployment;
 }
 
 export function loadDeployment(chainId: number, dir = DEPLOYMENTS_DIR): ChainDeployment {

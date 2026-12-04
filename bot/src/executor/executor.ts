@@ -10,6 +10,7 @@ import { hookAbi, routerAbi } from "../chain/abis";
 import type { VenueClients } from "../chain/clients";
 import { describeRevert } from "../chain/errors";
 import { quoteExactIn } from "../chain/quoter";
+import { saucerAmountOut, simulateSaucerSwap } from "../chain/saucer";
 import type { Policy } from "../config/policy";
 import { computeCosts, legFeeQuote, minOutFromQuote, type Costs, type LegGas } from "../math/costs";
 import { zeroForOneFor } from "../math/swap";
@@ -190,14 +191,24 @@ export class Executor {
     return { side, vc, quoteToStock, amountIn, quoted, minOut: minOutFromQuote(quoted, this.opts.policy.maxSlippageBps), deadline, attempt };
   }
 
-  private simulate(p: LegPlan) {
-    const d = p.vc.venue.deployment;
+  /** Simulated swap from the bot: { request to send, amount out in the bot's units }. */
+  private async simulate(p: LegPlan): Promise<{ request: unknown; result: bigint }> {
+    const venue = p.vc.venue;
+    if (venue.venueType === "saucerswap-v2") {
+      return simulateSaucerSwap({ venue, publicClient: p.vc.publicClient }, p.vc.walletClient.account, {
+        quoteToStock: p.quoteToStock,
+        amountIn: p.amountIn,
+        minOut: p.minOut,
+        deadline: p.deadline,
+      });
+    }
+    const d = venue.deployment;
     return p.vc.publicClient.simulateContract({
       account: p.vc.walletClient.account,
       address: d.router,
       abi: routerAbi,
       functionName: "swapExactInputSingle",
-      args: [p.vc.venue.poolKey, zeroForOneFor(d.stockIsCurrency0, p.quoteToStock), p.amountIn, p.minOut, p.deadline, HOOK_DATA],
+      args: [venue.poolKey, zeroForOneFor(d.stockIsCurrency0, p.quoteToStock), p.amountIn, p.minOut, p.deadline, HOOK_DATA],
     });
   }
 
@@ -255,8 +266,12 @@ export class Executor {
       return this.emptyLeg(p, { ...base, status: "REVERTED", revertReason: await this.explainRevert(p) });
     }
 
-    const d = p.vc.venue.deployment;
+    const venue = p.vc.venue;
     const bot = p.vc.walletClient.account.address;
+    if (venue.venueType === "saucerswap-v2") {
+      return this.emptyLeg(p, { ...base, status: "CONFIRMED", amountOut: saucerAmountOut(venue, receipt, bot, p.quoteToStock), hookEvents: 0 });
+    }
+    const d = venue.deployment;
     const swaps = parseEventLogs({ abi: routerAbi, eventName: "SwapExecuted", logs: receipt.logs }).filter(
       (l) => l.address.toLowerCase() === d.router.toLowerCase() && l.args.trader.toLowerCase() === bot.toLowerCase(),
     );

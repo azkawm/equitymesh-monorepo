@@ -58,11 +58,12 @@ describe("env parsing", () => {
 });
 
 describe("chains", () => {
-  it("has the three live venues; only the OP-stack L2s charge an L1 data fee", () => {
-    expect(CHAIN_DEFS.map((d) => [d.chain.id, d.opStack])).toEqual([
-      [84532, true],
-      [1301, true],
-      [11155111, false],
+  it("has the three EVM venues plus optional Hedera; only the OP-stack L2s charge an L1 data fee", () => {
+    expect(CHAIN_DEFS.map((d) => [d.chain.id, d.opStack, d.optional])).toEqual([
+      [84532, true, false],
+      [1301, true, false],
+      [11155111, false, false],
+      [296, false, true],
     ]);
   });
 
@@ -71,6 +72,7 @@ describe("chains", () => {
       [84532, 160_000n],
       [1301, 160_000n],
       [11155111, 300_000n],
+      [296, 400_000n],
     ]);
   });
 
@@ -121,6 +123,7 @@ describe("deployments (schema 3, several stocks per chain)", () => {
         expect(s.ticker).toBe(t);
         expect(s.stockSymbol).toBe(`m${t}`);
         expect(s.stockIsCurrency0).toBe(s.currency0 === s.stockToken);
+        if (s.venueType !== "uniswap-v4" || d.venueType !== "uniswap-v4") throw new Error("expected v4 deployments");
         expect(s.hook).toBe(d.hook); // one hook per chain, shared by every pool
       }
     }
@@ -136,9 +139,12 @@ describe("deployments (schema 3, several stocks per chain)", () => {
     expect(warnings).toEqual([]);
     const aapl = markets[1]!.venues[0]!;
     expect(aapl.deployment.stockSymbol).toBe("mAAPL");
+    if (aapl.venueType !== "uniswap-v4") throw new Error("expected a v4 venue");
     expect(aapl.poolKey.hooks).toBe(aapl.deployment.hook);
 
-    const onlyBase = chains().map((c) => (c.chainId === 84532 ? c : { ...c, deployment: { ...c.deployment, tickers: ["NVDA"], stocks: { NVDA: c.deployment.stocks.NVDA! } } }));
+    const onlyBase = chains().map((c) =>
+      c.chainId === 84532 ? c : ({ ...c, deployment: { ...c.deployment, tickers: ["NVDA"], stocks: { NVDA: c.deployment.stocks.NVDA! } } } as ChainConfig),
+    );
     const r = buildMarkets(onlyBase);
     expect(r.markets.map((m) => m.ticker)).toEqual(["NVDA"]);
     expect(r.warnings[0]).toMatch(/AAPL is deployed on chain 84532 only/);

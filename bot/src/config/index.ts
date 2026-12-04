@@ -1,8 +1,19 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import type { Chain, PrivateKeyAccount } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { assetsOf, type Assets } from "./assets";
 import { CHAIN_DEFS, rpcUrlFor } from "./chains";
-import { loadDeployment, poolKeyOf, stockDeployment, type ChainDeployment, type Deployment, type PoolKey } from "./deployments";
+import {
+  DEPLOYMENTS_DIR,
+  loadDeployment,
+  poolKeyOf,
+  stockDeployment,
+  type ChainDeployment,
+  type PoolKey,
+  type SaucerDeployment,
+  type V4Deployment,
+} from "./deployments";
 import { loadEnv, type Env } from "./env";
 import { policyFromEnv, type Policy } from "./policy";
 import { apiPriceSource, DEFAULT_PRICE_API_BASE_URL, priceUrlPattern, type PriceApiOptions, type PriceSource } from "../price/priceApi";
@@ -21,11 +32,16 @@ export interface ChainConfig {
   deployment: ChainDeployment;
 }
 
-/** One stock's pool on one chain: what the monitor, risk engine and executor work with. */
-export interface VenueConfig extends Omit<ChainConfig, "deployment"> {
-  deployment: Deployment;
-  poolKey: PoolKey;
-}
+/**
+ * One stock's pool on one chain: what the monitor, risk engine and executor work with.
+ * `uniswap-v4`: our hook + router (EVM testnets). `saucerswap-v2`: SaucerSwap V2 on Hedera.
+ */
+export type VenueConfig =
+  | (Omit<ChainConfig, "deployment"> & { venueType: "uniswap-v4"; deployment: V4Deployment; poolKey: PoolKey })
+  | (Omit<ChainConfig, "deployment"> & { venueType: "saucerswap-v2"; deployment: SaucerDeployment });
+
+export type V4VenueConfig = Extract<VenueConfig, { venueType: "uniswap-v4" }>;
+export type SaucerVenueConfig = Extract<VenueConfig, { venueType: "saucerswap-v2" }>;
 
 /** One stock traded across every chain it is deployed on (at least two). */
 export interface MarketConfig {
@@ -54,7 +70,9 @@ export function loadConfig(): Config {
   const { env, files } = loadEnv();
   const botAccount = privateKeyToAccount(env.BOT_PRIVATE_KEY as `0x${string}`);
 
-  const chains = CHAIN_DEFS.map((def): ChainConfig => {
+  // optional venues (Hedera) take part only once their deployment file exists
+  const defs = CHAIN_DEFS.filter((def) => !def.optional || existsSync(path.join(DEPLOYMENTS_DIR, `${def.chain.id}.json`)));
+  const chains = defs.map((def): ChainConfig => {
     const deployment = loadDeployment(def.chain.id);
     if (deployment.bot !== botAccount.address) {
       throw new Error(
@@ -126,7 +144,9 @@ export function buildMarkets(chains: ChainConfig[], requested?: string[]): { mar
       const deployment = stockDeployment(c.deployment, ticker);
       if (!deployment) return [];
       const { deployment: _chainDeployment, ...rest } = c;
-      return [{ ...rest, deployment, poolKey: poolKeyOf(deployment) }];
+      return deployment.venueType === "saucerswap-v2"
+        ? [{ ...rest, venueType: "saucerswap-v2", deployment }]
+        : [{ ...rest, venueType: "uniswap-v4", deployment, poolKey: poolKeyOf(deployment) }];
     });
     if (venues.length < 2) {
       const where = venues.map((v) => v.name).join(", ") || "no chain";
@@ -151,8 +171,9 @@ export function describeConfig(c: Config) {
       chainId: v.chainId,
       name: v.name,
       rpcHost: new URL(v.rpcUrl).host + (v.rpcIsPublicFallback ? " (public fallback)" : ""),
-      router: v.deployment.router,
-      hook: v.deployment.hook,
+      venueType: v.deployment.venueType,
+      router: v.deployment.venueType === "saucerswap-v2" ? v.deployment.saucerswap.swapRouter : v.deployment.router,
+      hook: v.deployment.venueType === "saucerswap-v2" ? null : v.deployment.hook,
       stocks: v.deployment.tickers,
     })),
   };
