@@ -56,7 +56,7 @@ export function FirstTrade() {
             {firstTrade.logCta}
             <ArrowUpRight aria-hidden="true" size={15} />
           </a>
-          <p className="mt-2 text-xs text-muted">Previous mUSD deployment. The pools now trade mMTLA / mIDR.</p>
+          <p className="mt-2 text-xs text-muted">Earlier mUSD deployment. The pools now trade four mock US stocks against mUSDT.</p>
         </div>
       </Reveal>
     </section>

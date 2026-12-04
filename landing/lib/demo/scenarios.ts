@@ -3,8 +3,8 @@ import type { Phase } from "./state-machine";
 
 // Illustrative inputs from the landing brief. Chain names follow the repo's real
 // first trade route (buy Unichain Sepolia, sell Base Sepolia); the numbers do not.
-// The asset is mSTOCK, the dollar-quoted mock from the previous deployment, so USD
-// prices are coherent; the current mMTLA pools quote in mIDR.
+// The asset is mAAPL, one of the deployed mock US stocks; its pools quote in mUSDT,
+// so USD prices match the real venues even though these values are illustrative.
 export const DEMO_INPUTS: TradeInputs = {
   buyPool: { stock: 1000, quote: 245_000 },
   sellPool: { stock: 1000, quote: 255_000 },
@@ -16,7 +16,7 @@ export const DEMO_INPUTS: TradeInputs = {
 
 export const BUY_VENUE = "Unichain Sepolia";
 export const SELL_VENUE = "Base Sepolia";
-export const ASSET = "mSTOCK";
+export const ASSET = "mAAPL";
 
 // Demo policy. Shapes mirror bot/src/risk/riskEngine.ts; values are sized for the demo pools.
 export const DEMO_POLICY = {
