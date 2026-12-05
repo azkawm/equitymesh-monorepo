@@ -7,15 +7,18 @@ import { OutcomeBadge } from "@/components/ui/outcome-badge";
 import { PageHeader, Panel } from "@/components/ui/page-header";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import { api } from "@/lib/api/client";
-import { bps, dateTimeUtc, ms, priceE8, quote, units } from "@/lib/format";
+import { bps, ms, priceE8, quote, units } from "@/lib/format";
+import { cycleHeading, cycleTabTitle } from "@/lib/cycle-title";
 import { chainName, txUrl } from "@/lib/server/chains";
 import type { Costs } from "@/lib/types/cycle-record";
 
 type Params = Promise<{ cycleId: string }>;
 
+// same request as the page: api.cycle() is fetched once (React cache in lib/api/client.ts)
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { cycleId } = await params;
-  return { title: `Cycle ${cycleId}` };
+  const c = await api.cycle(cycleId).catch(() => null);
+  return { title: c ? cycleTabTitle(c.startedAt) : "Cycle not found" };
 }
 
 // gas is fractions of a cent on L2s, so those rows show 4 decimals instead of 2
@@ -49,7 +52,7 @@ export default async function CycleDetailPage({ params }: { params: Params }) {
       </Link>
 
       <PageHeader
-        title={`Cycle ${c.cycleId}`}
+        title={cycleHeading(c.startedAt)}
         aside={
           <div className="flex flex-col items-start gap-1 sm:items-end">
             <OutcomeBadge outcome={c.outcome} />
@@ -58,8 +61,12 @@ export default async function CycleDetailPage({ params }: { params: Params }) {
         }
       >
         <p className="font-mono text-sm">
-          {c.ticker ?? "No stock"} · {c.mode === "LIVE" ? "Live" : "Dry run"} · {c.strategy.id} · {dateTimeUtc(c.startedAt)}
+          {c.ticker ?? "All stocks"} · {c.mode === "LIVE" ? "Live" : "Dry run"} · {c.strategy.id}
           {c.session ? ` · NY ${c.session.nyTime}, market ${c.session.state.toLowerCase()}` : ""}
+        </p>
+        {/* the full id is what logs and the API use: one click selects it for copying */}
+        <p className="mt-1 font-mono text-xs text-muted">
+          ID <span className="select-all break-all">{c.cycleId}</span>
         </p>
       </PageHeader>
 
@@ -91,7 +98,37 @@ export default async function CycleDetailPage({ params }: { params: Params }) {
       {c.market ? (
         <Panel title={`Market · ${c.market.ticker}`} meta={<span className="font-mono text-xs text-muted">gap {bps(c.market.gapBps)}</span>}>
           <PriceLadder market={c.market} buyChainId={c.proposal?.buyChainId ?? null} sellChainId={c.proposal?.sellChainId ?? null} quoteSymbol={qs} />
-          <div className="overflow-x-auto border-t border-border">
+          {/* below md: one block per venue, so the hook state is never scrolled off-screen */}
+          <ul aria-label="Venue prices at the start of the cycle" className="border-t border-border md:hidden">
+            {c.market.venues.map((v) => (
+              <li key={v.chainId} className="border-b border-border px-4 py-3 last:border-b-0">
+                <p className="flex flex-wrap items-baseline gap-x-2">
+                  <span>{v.name}</span>
+                  {c.proposal?.buyChainId === v.chainId ? <span className="font-mono text-xs text-signal">buy</span> : null}
+                  {c.proposal?.sellChainId === v.chainId ? <span className="font-mono text-xs text-signal">sell</span> : null}
+                </p>
+                <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
+                  <div>
+                    <dt className="font-mono text-xs text-muted">Mid ({qs})</dt>
+                    <dd className="font-mono tabular">{priceE8(v.midPriceE8)}</dd>
+                  </div>
+                  <div>
+                    <dt className="font-mono text-xs text-muted">vs Reference</dt>
+                    <dd className="font-mono tabular">{bps(v.deviationBps)}</dd>
+                  </div>
+                  <div>
+                    <dt className="font-mono text-xs text-muted">Hook</dt>
+                    <dd>{v.hook.paused ? <StatusIndicator status="warning" label="Paused" /> : <StatusIndicator status="pass" label="Live" />}</dd>
+                  </div>
+                  <div>
+                    <dt className="font-mono text-xs text-muted">Reference Age</dt>
+                    <dd className="font-mono tabular">{v.oracle.ageSec}s</dd>
+                  </div>
+                </dl>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto border-t border-border md:block">
             <table className="w-full min-w-[40rem] text-left text-sm">
               <caption className="sr-only">Venue prices at the start of the cycle</caption>
               <thead>
@@ -224,7 +261,7 @@ export default async function CycleDetailPage({ params }: { params: Params }) {
                     {l.revertReason ? <p className="mt-1 text-danger">revert: {l.revertReason}</p> : null}
                     <p className="mt-1">
                       {link ? (
-                        <a href={link} className="inline-flex min-h-9 items-center gap-1 text-primary underline-offset-4 hover:underline">
+                        <a href={link} className="inline-flex min-h-11 items-center gap-1 text-primary underline-offset-4 hover:underline">
                           View transaction <ArrowUpRight aria-hidden="true" size={12} />
                         </a>
                       ) : l.status === "NOT_SENT" ? (

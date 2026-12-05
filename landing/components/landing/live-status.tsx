@@ -17,9 +17,8 @@ async function getJson<T>(path: string, signal: AbortSignal): Promise<T> {
   return (await res.json()) as T;
 }
 
-// The bot as it runs now, read in the browser from the public API (CORS *). Refreshes every
-// minute while the tab is visible. On any failure it says so instead of showing stale or made-up
-// numbers; the static trade evidence above does not depend on it.
+// The bot as it runs now, from the public API every minute while visible; on failure it says
+// "unavailable" instead of showing stale numbers.
 export function LiveStatusPanel() {
   const [state, setState] = useState<State>({ kind: "loading" });
 

@@ -4,7 +4,7 @@ import { capabilities } from "@/lib/landing-content";
 export function CapabilityStrip() {
   return (
     <nav aria-label="Capabilities" className="border-y border-border bg-canvas">
-      <ul className="mx-auto grid max-w-[80rem] divide-y divide-border sm:grid-cols-3 sm:divide-x sm:divide-y-0 lg:px-16">
+      <ul className="mx-auto grid max-w-[80rem] divide-y divide-border lg:grid-cols-3 lg:divide-x lg:divide-y-0 lg:px-16">
         {capabilities.map((c, i) => (
           <li key={c.label}>
             <a

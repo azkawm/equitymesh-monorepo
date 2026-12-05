@@ -1,10 +1,5 @@
-// Mirror of the bot's cycle log line, schemaVersion 3.
-// Source of truth: bot/src/log/cycleRecord.ts (toCycleRecord). docs/BOT_SPEC.md §2 still
-// describes v2 (mIDR); v3 adds `ticker`, `session`, `markets`, `market.ticker`,
-// `assets.stocks` and per-stock inventory. Keep this file in step with the bot.
-//
-// Amount fields are raw integer strings: quote (mUSDT) has 6 decimals, stock 18, ETH 18.
-// *E8 prices are quote per stock with 8 decimals. *Bps are integer basis points.
+// Mirror of the bot's cycle record, schemaVersion 3 (source of truth: bot/src/log/cycleRecord.ts).
+// Amounts are integer strings: mUSDT 6 decimals, stock and ETH 18; *E8 prices 8 decimals.
 
 export type Outcome =
   | "NO_ACTION"

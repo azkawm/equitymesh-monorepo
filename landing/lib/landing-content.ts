@@ -1,8 +1,5 @@
-// All public copy, links and capability status for the landing page live here.
-// Anything presented as fact must trace to the repo (see the source comments).
-// Case: headings, buttons and labels use Title Case (small words lowercase unless
-// first: a, an, the, and, or, for, to, of, on, in, at, by, as); body copy stays
-// in sentence case.
+// All landing copy and links. Every fact traces to a source comment. Headings, buttons and
+// labels in Title Case; body copy in sentence case.
 
 import { resolveApiUrl, resolveAppUrl } from "./app-url";
 
@@ -170,9 +167,7 @@ export const demo = {
     "Runs locally in your browser. No wallet, no network calls, no transactions. Pool sizes and prices are illustrative, quoted in USD like the mUSDT pools.",
 };
 
-// Source: the bot's own record of the trade, served by the public API (links.api +
-// /api/cycles/<cycleId>): outcome EXECUTED, both legs CONFIRMED. The dry run of the same
-// opportunity (cycle 410cb7dd…) ran 26 s earlier.
+// Source: the bot's record at links.api + /api/cycles/<id>; its dry run (cycle 410cb7dd…) ran 26 s earlier.
 const TRADE_CYCLE = "7de7b0d7-9956-400b-b85c-d4ae57ca9f4f";
 
 export const firstTrade = {

@@ -1,10 +1,5 @@
-// The only way screens read data: the read-only HTTP API (docs/API.md). Server components call
-// these; nothing is cached across requests, so every render shows the database as it is now.
-// Within one render, the same URL is fetched once (React cache): the header and the page share
-// /api/status and /api/health.
-//
-// Base URL: EQUITYMESH_API_URL, else this app itself (production: UI and API are one Next app,
-// `next start -p 3001`).
+// The only way screens read data (docs/API.md): never cached across requests, but each URL is
+// fetched once per render. Base URL: EQUITYMESH_API_URL, else this app itself.
 import type {
   CyclePage,
   GapResponse,

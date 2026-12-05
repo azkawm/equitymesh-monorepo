@@ -3,11 +3,8 @@
 import { useState, type KeyboardEvent } from "react";
 import { hhmmOrDate, ticksFor, useWidth } from "./axis";
 
-// Pool price per chain (close of each /api/prices/pools candle) against the reference price
-// (/api/prices/reference). Chain colors are categorical, validated with the dataviz palette
-// script against #0d0d0e, all four as one palette over all pairs (CVD ΔE ≥ 8.6, normal ΔE ≥ 18.4,
-// contrast ≥ 3:1). The reference is a thinner neutral line, named in the legend and the tooltip,
-// so it never relies on its gray.
+// Pool closes per chain against the reference. Chain colors passed the dataviz palette check as
+// one four-color set; the reference is a thin gray line, always named in legend and tooltip.
 
 export const CHAIN_COLOR: Record<number, string> = { 84532: "#548cff", 1301: "#d95926", 11155111: "#199e70", 296: "#c24fa8" };
 // only for a chain not in the list above: not validated against the others, the legend names it

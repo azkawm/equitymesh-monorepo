@@ -18,9 +18,7 @@ type Search = Promise<Record<string, string | string[] | undefined>>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || undefined;
 const TRADE_EVENTS: GapEvent[] = ["EXECUTED", "SIMULATED", "PARTIAL"];
 
-// One stock at a time: where it trades on each chain now (/api/markets), how the cross-chain
-// gap moved (/api/prices/gap) against the fee line, the pool prices against the reference
-// (/api/prices/pools + /reference), and who swapped (/api/swaps).
+// One stock at a time: venues now, gap and pool prices over the window, and recent swaps.
 export default async function MarketsPage({ searchParams }: { searchParams: Search }) {
   const sp = await searchParams;
   const [status, markets, oracles] = await Promise.all([settle(api.status()), settle(api.markets()), settle(api.oracleLatest())]);
@@ -113,7 +111,44 @@ export default async function MarketsPage({ searchParams }: { searchParams: Sear
                 <p className="mt-1 font-mono text-2xl tabular">{bps(view.gapBps)}</p>
               </div>
             </div>
-            <div className="overflow-x-auto">
+            {/* below lg the table would scroll its hook column off-screen: one block per venue instead */}
+            <ul aria-label={`${ticker} on each venue`} className="lg:hidden">
+              {view.venues.map((v) => (
+                <li key={v.chainId} className="border-b border-border px-5 py-4 last:border-b-0">
+                  <p className="flex flex-wrap items-baseline gap-x-2">
+                    <span>{v.name}</span>
+                    {view.cheapestChainId === v.chainId && view.gapBps ? <span className="font-mono text-xs text-primary">cheapest</span> : null}
+                    {view.richestChainId === v.chainId && view.gapBps ? <span className="font-mono text-xs text-signal">richest</span> : null}
+                    <span className="font-mono text-xs text-muted">block {v.blockNumber.toLocaleString("en-US")}</span>
+                  </p>
+                  <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
+                    <div>
+                      <dt className="font-mono text-xs text-muted">Mid (mUSDT)</dt>
+                      <dd className="font-mono tabular">{priceE8(v.midPriceE8)}</dd>
+                    </div>
+                    <div>
+                      <dt className="font-mono text-xs text-muted">vs Reference</dt>
+                      <dd className="font-mono tabular">{bps(v.deviationBps)}</dd>
+                    </div>
+                    <div>
+                      <dt className="font-mono text-xs text-muted">Hook</dt>
+                      <dd>{v.paused ? <StatusIndicator status="warning" label="Paused" /> : <StatusIndicator status="pass" label="Live" />}</dd>
+                    </div>
+                    <div>
+                      <dt className="font-mono text-xs text-muted">LP Fee</dt>
+                      <dd className="font-mono tabular">{(v.lpFee / 10_000).toFixed(2)}%</dd>
+                    </div>
+                    <div className="col-span-2">
+                      <dt className="font-mono text-xs text-muted">Bot Holds</dt>
+                      <dd className="font-mono text-xs tabular">
+                        {units(v.bot.stock, STOCK_DECIMALS, 2)} {ticker} · {usdt(v.bot.quote)}
+                      </dd>
+                    </div>
+                  </dl>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto lg:block">
               <table className="w-full min-w-[46rem] text-left text-sm">
                 <caption className="sr-only">{ticker} on each venue</caption>
                 <thead>
@@ -149,16 +184,19 @@ export default async function MarketsPage({ searchParams }: { searchParams: Sear
               </table>
             </div>
             {oracles.ok && oracles.data.items.some((o) => o.ticker === ticker) ? (
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-border px-5 py-3 text-sm">
+              <div className="flex flex-col gap-2 border-t border-border px-5 py-3 text-sm sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6">
                 <span className="font-mono text-xs text-muted">On-chain oracle (feed)</span>
                 {oracles.data.items
                   .filter((o) => o.ticker === ticker)
                   .map((o) => (
-                    <span key={o.chainId} className="inline-flex items-center gap-2">
-                      {o.chainName}
-                      <span className="font-mono tabular">{priceE8(o.priceE8)}</span>
-                      <span className="font-mono text-xs text-muted">{ago(o.ageSec)}</span>
-                      {o.stale ? <StatusIndicator status="warning" label="Stale" /> : <StatusIndicator status="pass" label="Fresh" />}
+                    // name and values each stay whole, so a narrow screen wraps between them, never inside
+                    <span key={o.chainId} className="flex flex-wrap items-center gap-x-2">
+                      <span className="whitespace-nowrap">{o.chainName}</span>
+                      <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                        <span className="font-mono tabular">{priceE8(o.priceE8)}</span>
+                        <span className="font-mono text-xs text-muted">{ago(o.ageSec)}</span>
+                        {o.stale ? <StatusIndicator status="warning" label="Stale" /> : <StatusIndicator status="pass" label="Fresh" />}
+                      </span>
                     </span>
                   ))}
               </div>
@@ -260,7 +298,7 @@ export default async function MarketsPage({ searchParams }: { searchParams: Sear
                     <td className="px-4 py-2.5 text-right font-mono tabular">{priceE8(s.priceE8)}</td>
                     <td className="px-4 py-2.5 text-right font-mono text-xs">
                       {s.explorerUrl ? (
-                        <a href={s.explorerUrl} title={s.txHash} className="relative inline-flex min-h-9 items-center gap-1 text-primary underline-offset-4 hover:underline">
+                        <a href={s.explorerUrl} title={s.txHash} className="relative inline-flex min-h-11 items-center gap-1 text-primary underline-offset-4 hover:underline">
                           {shortHex(s.txHash)}
                           <ArrowUpRight aria-hidden="true" size={12} />
                           <span className="sr-only"> (opens block explorer)</span>
