@@ -339,17 +339,35 @@ export async function oraclePriceHistory(
     sql: `SELECT * FROM oracle_prices WHERE ${where.join(" AND ")} ORDER BY block_time DESC, log_index DESC LIMIT ?`,
     args: [...args, clampLimit(f.limit, MAX_LIMIT)],
   });
-  return rs.rows
-    .map((r) => ({
-      chainId: Number(r.chain_id),
-      time: iso(r.block_time),
-      oracle: String(r.oracle),
-      kind: String(r.kind) as OracleKind,
-      ticker: String(r.ticker),
-      priceE8: String(r.price_e8),
-      observedAt: r.observed_at_sec === null ? null : new Date(Number(r.observed_at_sec) * 1000).toISOString(),
-      marketOpen: r.market_open === null ? null : Number(r.market_open) === 1,
-      txHash: String(r.tx_hash),
-    }))
-    .reverse();
+  return rs.rows.map(toOracleItem).reverse();
+}
+
+/**
+ * The newest update of every oracle (one row per chain, ticker and kind), so a chain whose pushes
+ * stopped still shows up with its last update instead of falling out of a time window.
+ */
+export async function latestOraclePrices(db: Db, f: { kind?: OracleKind } = {}): Promise<OraclePriceItem[]> {
+  const rs = await db.execute({
+    sql: `SELECT * FROM (
+            SELECT *, ROW_NUMBER() OVER (PARTITION BY chain_id, ticker, kind ORDER BY block_time DESC, log_index DESC) AS rn
+            FROM oracle_prices ${f.kind ? "WHERE kind = ?" : ""}
+          ) WHERE rn = 1
+          ORDER BY chain_id, ticker, kind`,
+    args: f.kind ? [f.kind] : [],
+  });
+  return rs.rows.map(toOracleItem);
+}
+
+function toOracleItem(r: Row): OraclePriceItem {
+  return {
+    chainId: Number(r.chain_id),
+    time: iso(r.block_time),
+    oracle: String(r.oracle),
+    kind: String(r.kind) as OracleKind,
+    ticker: String(r.ticker),
+    priceE8: String(r.price_e8),
+    observedAt: r.observed_at_sec === null ? null : new Date(Number(r.observed_at_sec) * 1000).toISOString(),
+    marketOpen: r.market_open === null ? null : Number(r.market_open) === 1,
+    txHash: String(r.tx_hash),
+  };
 }

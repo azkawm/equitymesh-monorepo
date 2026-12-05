@@ -2,7 +2,7 @@
 // @equitymesh/db (type-only imports: no database code reaches the UI); the extra fields the
 // route handlers add (chainName, explorerUrl, valuations) are declared here, next to the
 // route that adds them.
-import type { CycleSummary, IndexerCursor, LegRow, MarketLatest, Metrics, Page, ReferencePricePoint, SwapItem, Trade } from "@equitymesh/db";
+import type { CycleSummary, IndexerCursor, LegRow, MarketLatest, Metrics, OraclePriceItem, Page, ReferencePricePoint, SwapItem, Trade } from "@equitymesh/db";
 import type { ChainCandles, GapSample, Interval } from "../server/series";
 
 export type { CycleSummary, MarketLatest, Metrics, ReferencePricePoint };
@@ -60,6 +60,13 @@ export type Inventory = {
     total: string;
   }[];
 } | null;
+
+/** /api/prices/oracle/latest: newest update per oracle (chain × ticker) */
+export type OracleLatest = {
+  kind: string;
+  staleAfterSec: number;
+  items: (OraclePriceItem & { chainName: string; ageSec: number; stale: boolean })[];
+};
 
 /** /api/indexer */
 export type IndexerStatus = {

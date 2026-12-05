@@ -24,8 +24,8 @@ Server components then fetch from there, and `next.config.ts` proxies the browse
 
 | Route | Answers | Reads |
 |---|---|---|
-| `/` Overview | Does anything need me now (bot stalled, breaker open, one-sided position, indexer stalled, unreadable venue)? Then what the bot did in a window (1h to all), per stock, and the latest cycles. | `health`, `status`, `indexer`, `markets`, `metrics`, `cycles` |
-| `/markets` | One stock across its venues: mid vs reference, hook state, LP fee, bot balances; gap over time against the 0.60% round-trip fee line with the bot's trades and rejections as markers; pool price per chain vs the reference; recent swaps. | `markets`, `prices/gap`, `prices/pools`, `prices/reference`, `trades`, `cycles`, `swaps` |
+| `/` Overview | Does anything need me now (bot stalled, breaker open, one-sided position, indexer stalled, stale price oracle, unreadable venue)? Then what the bot did in a window (1h to all), per stock, and the latest cycles. | `health`, `status`, `indexer`, `markets`, `metrics`, `cycles`, `prices/oracle/latest` |
+| `/markets` | One stock across its venues: mid vs reference, hook state, LP fee, bot balances, on-chain oracle age per chain; gap over time against the 0.60% round-trip fee line with the bot's trades and rejections as markers; pool price per chain vs the reference; recent swaps. | `markets`, `prices/gap`, `prices/pools`, `prices/reference`, `trades`, `cycles`, `swaps` |
 | `/trades` | Every trade (live or dry run) with both legs, amounts, gas and explorer links. | `trades` |
 | `/cycles` | Every cycle, filterable by outcome, stock and mode (GET form, so filtered views have URLs), paged with `before`. | `cycles` |
 | `/cycles/[cycleId]` | One cycle in decision order: market, proposal, risk checks, costs (estimated vs actual), legs, inventory, timings. | `cycles/:id` |
@@ -37,7 +37,7 @@ Every section loads on its own: one failing endpoint shows an error in that pane
 
 ## Code
 
-- `lib/api/client.ts`: the only way screens get data (`api.*`, `settle()` for per-section errors). `lib/api/types.ts` re-uses the row types from `@equitymesh/db`.
+- `lib/api/client.ts`: the only way screens get data (`api.*`, `settle()` for per-section errors). Within one render each URL is fetched once (React `cache`), so the header and the page share `/api/status` and `/api/health`. `lib/api/types.ts` re-uses the row types from `@equitymesh/db`.
 - `lib/attention.ts`: the Overview's "needs attention" rules, pure and unit tested.
 - `lib/types/cycle-record.ts` mirrors **schemaVersion 3** from `bot/src/log/cycleRecord.ts` (the full record behind `/api/cycles/:id`).
 

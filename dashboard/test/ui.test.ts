@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ticksFor } from "../components/charts/axis";
 import { api, ApiError, apiBase } from "../lib/api/client";
-import type { CycleSummary, Health, IndexerStatus, MarketLatest, Status } from "../lib/api/types";
+import type { CycleSummary, Health, IndexerStatus, MarketLatest, OracleLatest, Status } from "../lib/api/types";
 import { needsAttention } from "../lib/attention";
 import { ago, bps, units, usdt } from "../lib/format";
 
@@ -54,6 +54,18 @@ describe("needsAttention", () => {
     expect(items).toHaveLength(1);
     expect(items[0].title).toBe("Sepolia unreadable");
     expect(items[0].detail).toContain("AAPL, NVDA");
+  });
+
+  it("reports a stale price oracle once per chain, with its freshest update", () => {
+    const o = (chainId: number, chainName: string, ticker: string, ageSec: number) => ({ chainId, chainName, ticker, ageSec, stale: ageSec > 3600 });
+    const oracles = {
+      kind: "feed",
+      staleAfterSec: 3600,
+      items: [o(84532, "Base Sepolia", "NVDA", 240), o(11155111, "Sepolia", "AAPL", 29_000), o(11155111, "Sepolia", "NVDA", 28_800)],
+    } as unknown as OracleLatest;
+    const items = needsAttention({ ...quiet, oracles });
+    expect(items.map((a) => a.title)).toEqual(["Price oracle stale on Sepolia"]);
+    expect(items[0].detail).toContain("8h ago for AAPL, NVDA, past the 60 min limit");
   });
 
   it("only reports a partial fill from the last 24 hours", () => {

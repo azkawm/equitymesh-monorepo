@@ -191,6 +191,18 @@ On-chain oracle updates, oldest first. `ticker=ETH` gives the ETH/USD oracle. `k
 `observedAt` is when the feed saw the price (feed) or the oracle's `updatedAt` (mock). `marketOpen`
 is `null` for the mock oracles.
 
+### `GET /api/prices/oracle/latest?kind=feed`
+The newest update of every on-chain oracle (one row per chain and ticker), so an oracle that stopped
+updating still appears. `kind` defaults to `feed`. `ageSec` runs from `observedAt` (else the block
+time); `stale` is `ageSec > staleAfterSec` (`ORACLE_STALE_SEC`, default 3600 = the PriceOracle's
+`maxPriceAge`).
+```json
+{ "kind": "feed", "staleAfterSec": 3600,
+  "items": [{ "chainId": 11155111, "chainName": "Sepolia", "ticker": "NVDA", "priceE8": "18000000000",
+    "time": "…", "observedAt": "…", "ageSec": 29100, "stale": true, "oracle": "0x…", "kind": "feed",
+    "marketOpen": true, "txHash": "0x…" }] }
+```
+
 ### `GET /api/swaps?ticker=&chainId=&trader=&before=&limit=50`
 Every swap on our pools, newest first. `trader`: `bot`, `noise`, or `other` (did not go through
 our router). `side` is the trader's: `BUY` = stock out of the pool.

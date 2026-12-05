@@ -1,5 +1,7 @@
 // The only way screens read data: the read-only HTTP API (docs/API.md). Server components call
-// these; nothing is cached, so every render shows the database as it is now.
+// these; nothing is cached across requests, so every render shows the database as it is now.
+// Within one render, the same URL is fetched once (React cache): the header and the page share
+// /api/status and /api/health.
 //
 // Base URL: EQUITYMESH_API_URL, else this app itself (production: UI and API are one Next app,
 // `next start -p 3001`).
@@ -11,6 +13,7 @@ import type {
   Inventory,
   MarketLatest,
   MetricsResponse,
+  OracleLatest,
   PoolsResponse,
   ReferenceResponse,
   Status,
@@ -18,6 +21,7 @@ import type {
   TradePage,
   Window,
 } from "./types";
+import { cache } from "react";
 import type { CycleRecord } from "../types/cycle-record";
 
 export function apiBase(): string {
@@ -40,7 +44,10 @@ type Params = Record<string, string | number | undefined | null>;
 async function get<T>(path: string, params: Params = {}): Promise<T> {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== "") qs.set(k, String(v));
-  const url = `${apiBase()}/api${path}${qs.size ? `?${qs}` : ""}`;
+  return fetchJson(`${apiBase()}/api${path}${qs.size ? `?${qs}` : ""}`, path) as Promise<T>;
+}
+
+const fetchJson = cache(async (url: string, path: string): Promise<unknown> => {
   let res: Response;
   try {
     res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
@@ -51,8 +58,8 @@ async function get<T>(path: string, params: Params = {}): Promise<T> {
     const body = (await res.json().catch(() => null)) as { error?: string } | null;
     throw new ApiError(res.status, body?.error ?? `HTTP ${res.status}`, path);
   }
-  return (await res.json()) as T;
-}
+  return res.json();
+});
 
 export const api = {
   health: () => get<Health>("/health"),
@@ -69,6 +76,7 @@ export const api = {
   trades: (q: { ticker?: string; mode?: string; before?: string; limit?: number } = {}) => get<TradePage>("/trades", q),
   inventory: () => get<Inventory>("/inventory"),
   indexer: () => get<IndexerStatus>("/indexer"),
+  oracleLatest: () => get<OracleLatest>("/prices/oracle/latest"),
   swaps: (q: { ticker?: string; chainId?: number; trader?: string; before?: string; limit?: number } = {}) => get<SwapPage>("/swaps", q),
   gap: (ticker: string, window: Window) => get<GapResponse>("/prices/gap", { ticker, window }),
   pools: (ticker: string, window: Window) => get<PoolsResponse>("/prices/pools", { ticker, window }),

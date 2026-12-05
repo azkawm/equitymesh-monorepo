@@ -23,7 +23,7 @@ const TRADE_EVENTS: GapEvent[] = ["EXECUTED", "SIMULATED", "PARTIAL"];
 // (/api/prices/pools + /reference), and who swapped (/api/swaps).
 export default async function MarketsPage({ searchParams }: { searchParams: Search }) {
   const sp = await searchParams;
-  const [status, markets] = await Promise.all([settle(api.status()), settle(api.markets())]);
+  const [status, markets, oracles] = await Promise.all([settle(api.status()), settle(api.markets()), settle(api.oracleLatest())]);
   const tickers = markets.ok ? markets.data.map((m) => m.ticker) : status.ok ? status.data.stocks.map((s) => s.ticker) : [];
   const ticker = tickers.includes(one(sp.ticker) ?? "") ? one(sp.ticker)! : (tickers[0] ?? null);
   const w: Window = isWindow(one(sp.window)) ? (one(sp.window) as Window) : "24h";
@@ -148,6 +148,21 @@ export default async function MarketsPage({ searchParams }: { searchParams: Sear
                 </tbody>
               </table>
             </div>
+            {oracles.ok && oracles.data.items.some((o) => o.ticker === ticker) ? (
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-border px-5 py-3 text-sm">
+                <span className="font-mono text-xs text-muted">On-chain oracle (feed)</span>
+                {oracles.data.items
+                  .filter((o) => o.ticker === ticker)
+                  .map((o) => (
+                    <span key={o.chainId} className="inline-flex items-center gap-2">
+                      {o.chainName}
+                      <span className="font-mono tabular">{priceE8(o.priceE8)}</span>
+                      <span className="font-mono text-xs text-muted">{ago(o.ageSec)}</span>
+                      {o.stale ? <StatusIndicator status="warning" label="Stale" /> : <StatusIndicator status="pass" label="Fresh" />}
+                    </span>
+                  ))}
+              </div>
+            ) : null}
             {view.errors.length > 0 ? (
               <ul className="border-t border-border px-5 py-3 text-sm text-warning">
                 {view.errors.map((e, i) => (
