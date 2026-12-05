@@ -1,0 +1,47 @@
+# Frontend CI: lint, typecheck, test and production build of landing/ and dashboard/.
+# Runs on pull requests and on pushes to main that touch either app or what they import.
+# Checks only: deploying the dashboard stays in backend.yml (it ships inside the backend image).
+name: frontend
+
+on:
+  pull_request:
+    paths: &paths
+      - "landing/**"
+      - "dashboard/**"
+      - "packages/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/frontend.yml"
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+# a newer push to the same branch makes the older run pointless
+concurrency:
+  group: frontend-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [landing, dashboard]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint -w ${{ matrix.app }}
+      - run: npm run typecheck -w ${{ matrix.app }}
+      - run: npm run test -w ${{ matrix.app }}
+      - run: npm run build -w ${{ matrix.app }}

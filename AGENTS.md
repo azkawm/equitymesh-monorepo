@@ -65,6 +65,9 @@ docker compose up -d --build           # the whole backend locally
 - **CI/CD** ([.github/workflows/backend.yml](.github/workflows/backend.yml)): every push to `main`
   that touches the backend runs typecheck + tests, builds `ghcr.io/azkawm/equitymesh-backend:<sha>`,
   and deploys it over SSH with health checks and **automatic rollback**. Docs-only changes do not deploy.
+- **Frontend CI** ([.github/workflows/frontend.yml](.github/workflows/frontend.yml)): pull requests and
+  pushes to `main` that touch `landing/` or `dashboard/` run lint, typecheck, tests and `next build`
+  for both apps. Checks only, no deploy.
 
 ## Rules (please follow)
 
