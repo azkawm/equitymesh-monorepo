@@ -4,7 +4,7 @@
 // first: a, an, the, and, or, for, to, of, on, in, at, by, as); body copy stays
 // in sentence case.
 
-import { resolveAppUrl } from "./app-url";
+import { resolveApiUrl, resolveAppUrl } from "./app-url";
 
 const REPO = "https://github.com/azkawm/equitymesh-monorepo";
 
@@ -18,6 +18,9 @@ export const links = {
   contracts: `${REPO}/tree/main/contracts`,
   // the operator dashboard, from NEXT_PUBLIC_APP_URL at build time; null renders "Coming soon"
   app: resolveAppUrl(),
+  // the public read-only API (docs/API.md), from NEXT_PUBLIC_API_URL; the live panel reads it
+  api: resolveApiUrl(),
+  apiDocs: `${REPO}/blob/main/docs/API.md`,
 };
 
 export const meta = {
@@ -167,32 +170,47 @@ export const demo = {
     "Runs locally in your browser. No wallet, no network calls, no transactions. Pool sizes and prices are illustrative, quoted in USD like the mUSDT pools.",
 };
 
-// Source: docs/ARCHITECTURE.md §3.5. Amounts are in mUSD from the previous deployment.
+// Source: the bot's own record of the trade, served by the public API (links.api +
+// /api/cycles/<cycleId>): outcome EXECUTED, both legs CONFIRMED. The dry run of the same
+// opportunity (cycle 410cb7dd…) ran 26 s earlier.
+const TRADE_CYCLE = "7de7b0d7-9956-400b-b85c-d4ae57ca9f4f";
+
 export const firstTrade = {
-  date: "2026-11-30",
-  title: "The Same Loop, Run Once on Public Testnets.",
-  body: "On an earlier mUSD deployment, the bot ran this exact cycle against live pools: dry run first, then both legs for real.",
+  date: "2026-12-04",
+  title: "The Same Loop, Run on Public Testnets.",
+  body: "On the current mUSDT pools, the bot ran this exact cycle against live pools: a dry run first, then both legs for real, 26 seconds apart.",
   facts: [
-    { k: "Route", v: "Buy Unichain Sepolia, sell Base Sepolia" },
-    { k: "Size", v: "3,458.20 mUSD" },
-    { k: "Net", v: "+20.48 mUSD (estimate +20.47)" },
-    { k: "Gap", v: "1.99% → 0.60%" },
+    { k: "Route", v: "NVDA: buy Unichain Sepolia, sell Base Sepolia" },
+    { k: "Size", v: "1,729.08 mUSDT" },
+    { k: "Net", v: "+10.23 mUSDT (estimate +10.23)" },
+    { k: "Gap", v: "2.00% → 1.29%" },
   ],
   txs: [
     {
       leg: "Buy Leg",
       chain: "Unichain Sepolia",
-      hash: "0x6332d99824128fc780d36e0737b96dfbde377bd200b88be6c064ae50d4f95039",
-      url: "https://sepolia.uniscan.xyz/tx/0x6332d99824128fc780d36e0737b96dfbde377bd200b88be6c064ae50d4f95039",
+      hash: "0x93a399bd797240bab31529f5cf08318f5fc16696b9e03f08104db93c6df413e8",
+      url: "https://sepolia.uniscan.xyz/tx/0x93a399bd797240bab31529f5cf08318f5fc16696b9e03f08104db93c6df413e8",
     },
     {
       leg: "Sell Leg",
       chain: "Base Sepolia",
-      hash: "0xf242ca90b19d465c9c0511f952062b354b99254dd82f511894c78ba46110b981",
-      url: "https://sepolia.basescan.org/tx/0xf242ca90b19d465c9c0511f952062b354b99254dd82f511894c78ba46110b981",
+      hash: "0x9b3ac2650ac2b3f7c4712eb9a62554eb8f5bfbe7e3e07feaf6fbb213e3f31c04",
+      url: "https://sepolia.basescan.org/tx/0x9b3ac2650ac2b3f7c4712eb9a62554eb8f5bfbe7e3e07feaf6fbb213e3f31c04",
     },
   ],
-  logCta: "Full Run Log in ARCHITECTURE.md",
+  logCta: "Full Cycle Record (JSON)",
+  logUrl: `${links.api}/api/cycles/${TRADE_CYCLE}`,
+  // Source: docs/ARCHITECTURE.md §3.5 (previous deployment, quoted in mUSD).
+  earlier: { label: "First Run, 2026-11-30 (mUSD)", href: links.firstTrade },
+};
+
+// The live panel under the trade: read in the browser from the public API, never filled in.
+export const live = {
+  title: "Live From the Bot",
+  unavailable: "Live data is unavailable right now. The trade above is still verifiable on-chain.",
+  simulated: "Reference prices currently come from the demo price simulator, not live market data.",
+  apiCta: "Public API",
 };
 
 export const control = {

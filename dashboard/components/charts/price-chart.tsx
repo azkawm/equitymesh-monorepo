@@ -5,10 +5,12 @@ import { hhmmOrDate, ticksFor, useWidth } from "./axis";
 
 // Pool price per chain (close of each /api/prices/pools candle) against the reference price
 // (/api/prices/reference). Chain colors are categorical, validated with the dataviz palette
-// script against #0d0d0e (all checks pass: CVD ΔE ≥ 9.4, normal ΔE ≥ 24.2). The reference is a
-// thinner neutral line, named in the legend and the tooltip, so it never relies on its gray.
+// script against #0d0d0e, all four as one palette over all pairs (CVD ΔE ≥ 8.6, normal ΔE ≥ 18.4,
+// contrast ≥ 3:1). The reference is a thinner neutral line, named in the legend and the tooltip,
+// so it never relies on its gray.
 
-export const CHAIN_COLOR: Record<number, string> = { 84532: "#548cff", 1301: "#d95926", 11155111: "#199e70" };
+export const CHAIN_COLOR: Record<number, string> = { 84532: "#548cff", 1301: "#d95926", 11155111: "#199e70", 296: "#c24fa8" };
+// only for a chain not in the list above: not validated against the others, the legend names it
 const FALLBACK = "#9085e9";
 const REF = "#a1a1a6";
 const GRID = "#26262a";

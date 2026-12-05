@@ -1,7 +1,8 @@
 import { ArrowUpRight } from "lucide-react";
+import { LiveStatusPanel } from "@/components/landing/live-status";
 import { Reveal } from "@/components/ui/reveal";
 import { TechnicalLabel } from "@/components/ui/technical-label";
-import { firstTrade, links } from "@/lib/landing-content";
+import { firstTrade } from "@/lib/landing-content";
 
 const short = (h: string) => `${h.slice(0, 10)}…${h.slice(-8)}`;
 
@@ -49,16 +50,25 @@ export function FirstTrade() {
               </li>
             ))}
           </ul>
-          <a
-            href={links.firstTrade}
-            className="mt-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline"
-          >
-            {firstTrade.logCta}
-            <ArrowUpRight aria-hidden="true" size={15} />
-          </a>
-          <p className="mt-2 text-xs text-muted">Earlier mUSD deployment. The pools now trade four mock US stocks against mUSDT.</p>
+          <div className="mt-4 flex flex-wrap gap-x-6">
+            <a
+              href={firstTrade.logUrl}
+              className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline"
+            >
+              {firstTrade.logCta}
+              <ArrowUpRight aria-hidden="true" size={15} />
+            </a>
+            <a
+              href={firstTrade.earlier.href}
+              className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted underline-offset-4 hover:text-text hover:underline"
+            >
+              {firstTrade.earlier.label}
+              <ArrowUpRight aria-hidden="true" size={15} />
+            </a>
+          </div>
         </div>
       </Reveal>
+      <LiveStatusPanel />
     </section>
   );
 }
