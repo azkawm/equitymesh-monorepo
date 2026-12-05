@@ -524,7 +524,9 @@ of any stock, on any chain). RPC, price, strategy and risk errors do not count. 
 
 ### 3.3 Risk engine policy (fixed, set outside the strategy)
 
-Defaults from `bot/src/config/env.ts`; amounts in mUSDT. The first failing check is the reject code.
+Defaults from `bot/src/config/env.ts`; amounts in mUSDT. The first failing check is the reject code. The only value
+that can move at run time is the minimum net profit, and only upwards, per stock, through the control API
+([CONTROL_API.md](CONTROL_API.md)).
 
 | # | Check | Reject code | Default |
 |---|---|---|---|
@@ -629,24 +631,35 @@ flowchart LR
     D --> S
     subgraph S["Server: /opt/equitymesh"]
         direction TB
-        SH["deploy.sh<br/>pull image, compose up,<br/>health checks, rollback"] --> C["Docker Compose<br/>feed, bot, indexer, api, landing"]
+        SH["deploy.sh<br/>pull image, compose up,<br/>health checks, rollback"] --> C["Docker Compose<br/>feed, bot, noise, indexer, api, landing"]
     end
     C --> N["nginx (host)<br/>TLS, GET only, CORS *, rate limit"]
     N --> PUB(["api-equitymesh.projectdeadwood.my.id<br/>equitymesh.projectdeadwood.my.id"])
 ```
 
-One backend image (`Dockerfile`) runs four services (`docker-compose.yml`), plus the landing page in its own image:
+One backend image (`Dockerfile`) runs five services (`docker-compose.yml`), plus the landing page in its own image:
 
 | Service | Runs | Limits (cpus / memory) | Notes |
 |---|---|---|---|
 | `feed` | `feed` launcher (`tsx src/cli.ts start`) | 0.20 / 384 MB | Port bound to 127.0.0.1; only `/api/v1/prices` is public through nginx, the feed admin API is private |
-| `bot` | `bot/src/cli/run.ts` | 0.30 / 512 MB | `DRY_RUN=true`, no `--live`, so it can never send a transaction; `MARKET_HOURS=off`; reads the feed at `http://feed:3000` |
+| `bot` | `bot/src/cli/run.ts --live` | 0.30 / 512 MB | Sends trades only when `ops.env` sets `DRY_RUN=false` (default `DRY_RUN=true`); LIVE since 2026-12-05. `MARKET_HOURS=off`; reads the feed at `http://feed:3000`; reads the control settings every cycle |
+| `noise` | `bot/src/cli/noise.ts` | 0.20 / 384 MB | Noise trader: pushes one random stock's pool 3.5-4.5% from the feed price, waits until the bot closed the gap, pauses 3-10 min, next chain. Own wallet. Idle unless `ops.env` sets `NOISE_MODE=live` (until `NOISE_UNTIL`) |
 | `indexer` | `indexer/src/cli.ts` | 0.20 / 512 MB | Own public RPCs for Unichain and Sepolia log scans; polls every 6 s |
-| `api` | `next start` in `dashboard/` | 1.0 / 2 GB | No keys mounted; only reads the database |
+| `api` | `next start` in `dashboard/` | 1.0 / 2 GB | No wallet keys mounted; reads the database, and writes only the control settings (`POST /api/control`, server-only, needs `CONTROL_TOKEN`) |
 | `landing` | static export of `landing/` behind unprivileged nginx | 1.0 / 2 GB | Opt-in `landing` profile; deployed by `landing.yml`, not by the backend deploy |
 
-Keys live only in `contracts/.env` on the host, mounted read-only into `feed`, `bot` and `indexer`. Data (SQLite,
-feed state, bot cycle log) lives in `./data` on the host. All container ports bind to 127.0.0.1; the host's nginx
+Keys live only in `contracts/.env` on the host, mounted read-only into `feed`, `bot`, `noise` and `indexer`. One wallet
+per sender: the feed pushes from the deployer, the bot trades from the bot wallet, the noise trader from its own. Data
+(SQLite, feed state, bot cycle log) lives in `./data` on the host.
+
+Operating switches are not in git and survive deploys: `deploy/ops.defaults.env` (in git) sets `DRY_RUN=true` and
+`NOISE_MODE=off`; an optional `ops.env` on the server overrides them (`DRY_RUN=false`, `NOISE_MODE=live`,
+`NOISE_UNTIL`, `CONTROL_TOKEN`).
+
+**Control** ([CONTROL_API.md](CONTROL_API.md)): while the bot runs, an operator, a script or a chat AI
+([AI_SPEC.md](AI_SPEC.md)) can raise the minimum net profit per stock and pause / focus chains. The settings live in
+the shared database, the bot reads them at the start of every cycle and re-checks the limits itself, and the risk
+engine policy below cannot be changed this way. All container ports bind to 127.0.0.1; the host's nginx
 serves:
 
 - **https://api-equitymesh.projectdeadwood.my.id**: the read-only API (`/api/*`) and feed prices

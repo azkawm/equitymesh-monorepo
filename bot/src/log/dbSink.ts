@@ -1,4 +1,16 @@
-import { importCycleLines, openDb, recordCycle, type CycleRecordJson, type Db, type MarketViewJson } from "@equitymesh/db";
+import {
+  importCycleLines,
+  openDb,
+  readControl,
+  recordApplied,
+  recordCycle,
+  resolveControl,
+  type ControlScope,
+  type CycleRecordJson,
+  type Db,
+  type EffectiveControl,
+  type MarketViewJson,
+} from "@equitymesh/db";
 import { existsSync, readFileSync } from "node:fs";
 import type { Env } from "../config/env";
 import type { MarketSnapshot } from "../monitor/types";
@@ -13,6 +25,11 @@ export interface DbSink {
   /** Where it writes, for the banner. */
   label: string;
   record(record: CycleRecord, snapshots: MarketSnapshot[]): Promise<void>;
+  /**
+   * Operator / AI control for the next cycle: reads the settings, resolves them against what the bot
+   * trades and records what is applied (for the API). Any error means "no control": the bot's defaults.
+   */
+  control(scope: ControlScope, defaultMinNetProfit: string): Promise<EffectiveControl | null>;
   close(): void;
 }
 
@@ -81,8 +98,21 @@ export async function openDbSink(env: Env, logFile: string, warn: (msg: string) 
   }
 
   let failures = 0;
+  let controlWarned = false;
   return {
     label,
+    async control(scope, defaultMinNetProfit) {
+      try {
+        const effective = resolveControl(await readControl(db), scope, defaultMinNetProfit);
+        await recordApplied(db, { effective, scope, defaultMinNetProfit });
+        controlWarned = false;
+        return effective;
+      } catch (err) {
+        if (!controlWarned) warn(`  control: settings not readable (${(err as Error).message}); using the bot's defaults`);
+        controlWarned = true;
+        return null;
+      }
+    },
     async record(record, snapshots) {
       try {
         await recordCycle(db, record as unknown as CycleRecordJson, snapshots.map(toMarketView));

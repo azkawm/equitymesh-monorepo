@@ -1,11 +1,20 @@
 // API response shapes (docs/API.md): rows are type-only imports from @equitymesh/db, plus the
 // fields the route handlers add.
-import type { CycleSummary, IndexerCursor, LegRow, MarketLatest, Metrics, OraclePriceItem, Page, ReferencePricePoint, SwapItem, Trade } from "@equitymesh/db";
+import type { AppliedControl, ControlLogItem, ControlSettings, CycleSummary, IndexerCursor, LegRow, MarketLatest, Metrics, OraclePriceItem, Page, ReferencePricePoint, SwapItem, Trade } from "@equitymesh/db";
 import type { ChainCandles, GapSample, Interval } from "../server/series";
 
 export type { CycleSummary, MarketLatest, Metrics, ReferencePricePoint };
 export type MarketView = MarketLatest["view"];
 export type Venue = MarketView["venues"][number];
+
+/** /api/control: the settings an operator or a chat AI may change, what the bot applied, and the change log */
+export type ControlView = {
+  writable: boolean;
+  limits: { maxMinNetProfit: number; minActiveChains: number; defaultPauseTtlSec: number; maxTtlSec: number };
+  settings: ControlSettings;
+  applied: (AppliedControl & { chains: { chainId: number; name: string }[] }) | null;
+  log: ControlLogItem[];
+};
 
 /** /api/health */
 export type Health = {

@@ -29,6 +29,7 @@ Server components then fetch from there, and `next.config.ts` proxies the browse
 | `/trades` | Every trade (live or dry run) with both legs, amounts, gas and explorer links. | `trades` |
 | `/cycles` | Every cycle, filterable by outcome, stock and mode (GET form, so filtered views have URLs), paged with `before`. | `cycles` |
 | `/cycles/[cycleId]` | One cycle in decision order: market, proposal, risk checks, costs (estimated vs actual), legs, inventory, timings. | `cycles/:id` |
+| `/api/control` | Not a screen: the control settings (minimum net profit, paused / focused chains), shown in **Bot Settings** on the Overview. `POST` changes them, server-only and with a token ([docs/CONTROL_API.md](../docs/CONTROL_API.md)). | `control` |
 | `/inventory` | What the bot holds on each chain and what it is worth, plus how far the indexer is behind. | `inventory`, `indexer` |
 
 The header shows bot health, mode, market session, breaker and a "Simulated prices" badge when the reference provider is the simulator. It listens to `/api/events` and refreshes the page when a cycle lands (at most every 5 s, paused while the tab is hidden).

@@ -19,6 +19,7 @@
     "bot:once": "npm run once -w bot",
     "bot:snapshot": "npm run snapshot -w bot",
     "noise": "npm run noise -w bot",
+    "control": "npm run control -w bot --",
     "test": "npm test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "contracts:build": "cd contracts && forge build",

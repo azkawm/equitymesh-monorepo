@@ -68,6 +68,10 @@ docker compose up -d --build           # the whole backend locally
   limits per service in `docker-compose.yml` (`api` and `landing` 1 CPU / 2 GB each). The bot is DRY_RUN and the
   noise trader is off unless the server-only `ops.env` switches them on (see "Live bot and noise trader" in
   [deploy/README.md](deploy/README.md)).
+- **Control API** ([docs/CONTROL_API.md](docs/CONTROL_API.md)): the minimum net profit and which chains the bot
+  trades (pause / focus) can be changed while it runs, by a terminal command or a chat AI, inside hard limits.
+  `POST /api/control` works from the server only and needs `CONTROL_TOKEN` from `ops.env` (unset = off).
+  Building the chat AI on top of it? Start with [docs/AI_SPEC.md](docs/AI_SPEC.md): it is the requirements list.
 - **CI/CD** ([.github/workflows/backend.yml](.github/workflows/backend.yml)): every push to `main`
   that touches the backend runs typecheck + tests, builds `ghcr.io/azkawm/equitymesh-backend:<sha>`,
   and deploys it over SSH with health checks and **automatic rollback**. Docs-only changes do not deploy.

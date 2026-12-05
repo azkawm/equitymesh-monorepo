@@ -4,3 +4,4 @@ export * from "./types";
 export { cycleStatements, importCycleLines, marketViewStatements, recordCycle, type ImportResult } from "./writes";
 export * from "./queries";
 export * from "./chain";
+export * from "./control";
