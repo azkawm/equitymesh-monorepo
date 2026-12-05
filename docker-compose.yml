@@ -7,8 +7,15 @@
 # Nothing is published to the internet: ports bind to 127.0.0.1 only (Docker bypasses ufw, so a
 # plain "3000:3000" would be public). The host's nginx serves https://api-equitymesh.projectdeadwood.my.id.
 #
-# Resources: the four services together are capped at 1 CPU core and 2 GB RAM
-# (cpus 0.30 + 0.30 + 0.20 + 0.20, memory 512 + 640 + 384 + 512 MB).
+# Resources (cpus / memory):
+#   feed 0.20 / 384 MB, bot 0.30 / 512 MB, indexer 0.20 / 512 MB  (the backend workers)
+#   api (dashboard UI + read-only API) 1.0 / 2 GB
+#   landing (static site, opt-in profile) 1.0 / 2 GB
+# Ceilings, not reservations: measured use is far lower (~460 MB for the backend in total).
+#
+# Landing is behind the "landing" profile, so `docker compose up` and deploy/deploy.sh leave it
+# alone (the server deploys the backend image only):
+#   docker compose --profile landing up -d --build landing    -> http://127.0.0.1:3002
 #
 # Host files (never in the image):
 #   contracts/.env                 keys + RPC URLs, mounted read-only (feed, bot, indexer)
@@ -94,11 +101,33 @@ services:
       - ${EQUITYMESH_DATA_DIR:-./data}:/srv/app/data # no keys: the API only reads the database
     ports:
       - "127.0.0.1:3001:3001"
-    cpus: 0.30
-    mem_limit: 640m
+    cpus: 1.0
+    mem_limit: 2g
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 30s
       timeout: 5s
       start_period: 30s
+      retries: 3
+
+  landing:
+    # static export of landing/ served by unprivileged nginx (landing/Dockerfile); own image, not the backend's
+    profiles: ["landing"]
+    build:
+      context: .
+      dockerfile: landing/Dockerfile
+    image: equitymesh-landing:latest
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    ports:
+      - "127.0.0.1:3002:8080"
+    cpus: 1.0
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
       retries: 3
