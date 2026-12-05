@@ -8,8 +8,11 @@ team's multichain price feed.
 > **Core principle:** AI proposes, a deterministic risk engine validates, and an executor performs only approved actions.
 > Today a deterministic baseline strategy sits in the AI's slot; it is what the AI will be measured against.
 
-**First live cross-chain trade (2026-11-30):** buy on Unichain Sepolia, sell on Base Sepolia, 3,458.20 mUSD,
-**net +20.48 mUSD**, gap closed from 1.99% to 0.60% (on an earlier single-stock deployment; the current US-stock set was deployed 2026-12-04). Details: [`docs/ARCHITECTURE.md` §3.5](docs/ARCHITECTURE.md#35-first-live-trade-2026-11-30).
+**Live cross-chain trade (2026-12-04):** NVDA, bought on Unichain Sepolia and sold on Base Sepolia, 1,729.08 mUSDT,
+**net +10.23 mUSDT**, gap closed from 2.00% to 1.29%. Record: [`/api/cycles/7de7b0d7…`](https://api-equitymesh.projectdeadwood.my.id/api/cycles/7de7b0d7-9956-400b-b85c-d4ae57ca9f4f),
+details in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+**Live:** landing page **https://equitymesh.projectdeadwood.my.id** · read-only API **https://api-equitymesh.projectdeadwood.my.id**
 
 ## Repository layout
 
@@ -24,7 +27,7 @@ team's multichain price feed.
 | [`landing/`](landing/) | Public landing page with a local agent-demo simulation (`npm run landing:dev`) | Next.js 16, Tailwind CSS 4 |
 | [`docs/`](docs/) | [Architecture](docs/ARCHITECTURE.md), [bot spec](docs/BOT_SPEC.md) (log format, failed-leg policy, strategy/AI interface), [project brief](docs/PROJECT_BRIEF.md) | Markdown + Mermaid |
 | [`dashboard/`](dashboard/) | Operator web app + the read-only API (`/api/*`, [docs](docs/API.md)) over the shared database (`npm run dashboard:dev`) | Next.js 16, Tailwind CSS 4 |
-| [`deploy/`](deploy/) | Backend deployment: one Docker image ([`Dockerfile`](Dockerfile), [`docker-compose.yml`](docker-compose.yml)) for feed, bot, indexer and API; nginx site for the public API | Docker Compose, nginx |
+| [`deploy/`](deploy/) | Server deployment: one backend Docker image ([`Dockerfile`](Dockerfile), [`docker-compose.yml`](docker-compose.yml)) for feed, bot, indexer and API, the landing container, nginx sites, CI/CD deploy script | Docker Compose, nginx |
 
 ```mermaid
 flowchart LR
@@ -86,7 +89,9 @@ dry run, live trade, reset) is in [`bot/README.md`](bot/README.md#live-demo-run)
 | Hedera / SaucerSwap V2 venue (NVDA) | 🛠️ Code ready, deploy pending (HBAR) |
 | Indexer + read-only API | ✅ Done |
 | Deterministic arbitrage cycle in fork tests | 🧪 4 scenarios pass |
-| TypeScript bot | ✅ Live, first real trade executed |
+| TypeScript bot | ✅ Live trade executed (2026-12-04); runs in DRY_RUN on the server |
 | Reference price from the team price feed's HTTP API (simulated prices for the demo) | ✅ Integrated (2026-12-05) |
 | AI strategy (context-aware go / wait, shadow mode first) | 🛠️ Planned |
 | Operator dashboard (Overview, Markets, Trades, Cycles, Inventory) on the live API | ✅ Done, hosting pending |
+| Landing page | ✅ Live at equitymesh.projectdeadwood.my.id |
+| Backend on the server (Docker) + CI/CD auto-deploy with rollback | ✅ Live |

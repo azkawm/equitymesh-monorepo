@@ -8,7 +8,6 @@ const REPO = "https://github.com/azkawm/equitymesh-monorepo";
 export const links = {
   github: REPO,
   architecture: `${REPO}/blob/main/docs/ARCHITECTURE.md`,
-  firstTrade: `${REPO}/blob/main/docs/ARCHITECTURE.md#35-first-live-trade-2026-11-30`,
   botSpec: `${REPO}/blob/main/docs/BOT_SPEC.md`,
   failedLegPolicy: `${REPO}/blob/main/docs/BOT_SPEC.md#3-execution-and-failed-leg-policy`,
   botReadme: `${REPO}/blob/main/bot/README.md`,
@@ -196,8 +195,6 @@ export const firstTrade = {
   ],
   logCta: "Full Cycle Record (JSON)",
   logUrl: `${links.api}/api/cycles/${TRADE_CYCLE}`,
-  // Source: docs/ARCHITECTURE.md §3.5 (previous deployment, quoted in mUSD).
-  earlier: { label: "First Run, 2026-11-30 (mUSD)", href: links.firstTrade },
 };
 
 // The live panel under the trade: read in the browser from the public API, never filled in.

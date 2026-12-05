@@ -41,5 +41,5 @@ Settings: [.env.example](.env.example). Contract addresses and start blocks come
 - **Timestamps.** Block times come from the log when the RPC includes `blockTimestamp`, otherwise
   from `eth_getBlock` (cached).
 
-Full backfill from the 2026-12-03 deploy took ~10 s on Base Sepolia (320k blocks), ~20 s on
+Full backfill from the deployment block took ~10 s on Base Sepolia (320k blocks), ~20 s on
 Unichain Sepolia (1000-block calls) and ~2 s on Sepolia.

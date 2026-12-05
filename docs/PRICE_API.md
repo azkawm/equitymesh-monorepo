@@ -6,13 +6,14 @@ the reference price only guards them.
 
 Default source: the team price feed, **equity-oracle**
 ([hafidabid/mock-oracle-multichain](https://github.com/hafidabid/mock-oracle-multichain)), running on the
-same machine as the bot. The older TorontoX format is still supported (`PRICE_API_FORMAT=torontox`).
+same machine as the bot (on the server: the `feed` container, public read-only at
+`https://api-equitymesh.projectdeadwood.my.id/api/v1/prices/symbol/NASDAQ/<TICKER>`).
 
 | Setting (bot/.env) | Default | Meaning |
 |---|---|---|
 | `PRICE_SOURCE` | `api` | `api` = this HTTP API; `onchain` = each chain's MockOracle (rehearsals) |
-| `PRICE_API_FORMAT` | `equity-oracle` | `equity-oracle` or `torontox` |
-| `PRICE_API_BASE_URL` | `http://127.0.0.1:3000` (equity-oracle) / local stub (torontox) | Server root |
+| `PRICE_API_FORMAT` | `equity-oracle` | Response format (below) |
+| `PRICE_API_BASE_URL` | `http://127.0.0.1:3000` | Server root |
 | `PRICE_API_EXCHANGE` | `NASDAQ` | Exchange part of the feed's asset id (NVDA, AAPL, ZM, MSFT are all NASDAQ) |
 | `MAX_API_PRICE_AGE_SEC` | `600` | A price observed longer ago than this fails the freshness check |
 
@@ -64,20 +65,8 @@ Verified 2026-12-04: the feed (commit e9973ed) in simulation mode on `127.0.0.1`
    all prices on that chain stop updating. The backend pre-checks, so it is rare.
 5. **Use a dedicated updater wallet**, never the bot's key (nonce collisions).
 
-## torontox (alternative)
-
-```
-GET <PRICE_API_BASE_URL>/<TICKER>
-{"baseAsset":"NVDA","quoteAsset":"USD","oraclePrice":"180.0000000000","oracleCalculationTime":1796242800000, ...}
-```
-
-`baseAsset`/`quoteAsset` must match the ticker and `PRICE_API_QUOTE`; `oraclePrice` is a decimal
-**string** (up to 8 decimals used); `oracleCalculationTime` is unix **milliseconds**.
-
 ## Testing without the feed
 
-`npm run bot:price-stub` serves both formats on `127.0.0.1:8787` from `bot/price-stub.json`
-(falls back to `price-stub.example.json`), re-read on every request:
-
-- equity-oracle: `PRICE_API_BASE_URL=http://127.0.0.1:8787`
-- torontox: `PRICE_API_FORMAT=torontox` (default base URL)
+`npm run bot:price-stub` serves prices on `127.0.0.1:8787` from `bot/price-stub.json`
+(falls back to `price-stub.example.json`), re-read on every request. Point the bot at it with
+`PRICE_API_BASE_URL=http://127.0.0.1:8787`.
