@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   getCursor,
   indexerStatus,
+  latestOraclePrices,
   listSwaps,
   migrate,
   MIGRATIONS,
@@ -116,5 +117,24 @@ describe("indexer chunks", () => {
     expect(all.map((o) => o.kind)).toEqual(["mock-stock", "feed"]);
     expect(all[1]).toMatchObject({ marketOpen: false, observedAt: new Date(T0).toISOString() });
     expect((await oraclePriceHistory(db, { ticker: "NVDA", kind: "feed" })).map((o) => o.priceE8)).toEqual(["18050000000"]);
+  });
+
+  it("returns the newest update per oracle, including one that stopped updating", async () => {
+    const feed = (chainId: number, i: number, blockTime: number, ticker = "NVDA") => ({
+      chainId, txHash: `0x${chainId}${i}`, logIndex: 0, blockNumber: i, blockTime, oracle: "0xf", kind: "feed" as const,
+      ticker, priceE8: String(18_000_000_000 + i), observedAtSec: null, marketOpen: true,
+    });
+    await recordChunk(db, { chainId: 84532, stream: "core", toBlock: 10, headBlock: 10 }, {
+      oracle: [feed(84532, 1, T0), feed(84532, 2, T0 + 600_000), feed(84532, 3, T0 + 600_000, "AAPL")],
+    });
+    // Sepolia pushed once, long before the others: it must still be listed
+    await recordChunk(db, { chainId: 11155111, stream: "core", toBlock: 10, headBlock: 10 }, { oracle: [feed(11155111, 1, T0 - 86_400_000)] });
+    const latest = await latestOraclePrices(db, { kind: "feed" });
+    expect(latest.map((o) => [o.chainId, o.ticker, o.priceE8])).toEqual([
+      [84532, "AAPL", "18000000003"],
+      [84532, "NVDA", "18000000002"],
+      [11155111, "NVDA", "18000000001"],
+    ]);
+    expect(await latestOraclePrices(db, { kind: "mock-eth" })).toEqual([]);
   });
 });

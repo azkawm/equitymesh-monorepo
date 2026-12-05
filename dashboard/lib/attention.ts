@@ -1,6 +1,6 @@
 // What an operator has to act on now, derived from the API responses. Pure, so it is testable
 // without a server. Each item exists only because a field in the data says so.
-import type { CycleSummary, Health, IndexerStatus, MarketLatest, Status } from "./api/types";
+import type { CycleSummary, Health, IndexerStatus, MarketLatest, OracleLatest, Status } from "./api/types";
 import { ago, ageSec, timeUtc } from "./format";
 import { chainName } from "./server/chains";
 
@@ -11,6 +11,8 @@ export function needsAttention(i: {
   status: Status | null;
   indexer: IndexerStatus | null;
   markets: MarketLatest[] | null;
+  /** newest on-chain price-feed update per chain and stock */
+  oracles?: OracleLatest | null;
   /** newest PARTIAL cycle, if any */
   partial: CycleSummary | null;
   now?: number;
@@ -59,6 +61,24 @@ export function needsAttention(i: {
     }
   }
 
+  // the feed pushes every stock to a chain together, so one item per chain: its freshest update
+  const staleOracles = new Map<number, { name: string; ageSec: number; tickers: string[] }>();
+  for (const o of i.oracles?.items ?? []) {
+    if (!o.stale) continue;
+    const entry = staleOracles.get(o.chainId) ?? { name: o.chainName, ageSec: o.ageSec, tickers: [] };
+    entry.ageSec = Math.min(entry.ageSec, o.ageSec);
+    entry.tickers.push(o.ticker);
+    staleOracles.set(o.chainId, entry);
+  }
+  for (const o of staleOracles.values()) {
+    items.push({
+      level: "warning",
+      title: `Price oracle stale on ${o.name}`,
+      detail: `Last price push ${ago(o.ageSec)} for ${o.tickers.join(", ")}, past the ${Math.round(i.oracles!.staleAfterSec / 60)} min limit. Usually the feed blocked the chain after an RPC failure: see "A chain stopped receiving prices" in deploy/README.md.`,
+      cycleId: null,
+    });
+  }
+
   // a venue that fails usually fails for every stock: one item per chain and message
   const venueErrors = new Map<string, { chain: string; message: string; tickers: string[]; cycleId: string }>();
   for (const m of i.markets ?? []) {
@@ -77,11 +97,17 @@ export function needsAttention(i: {
       venueErrors.set(key, entry);
     }
   }
-  for (const v of venueErrors.values()) {
+  // the bot reads each venue through its own RPC (contracts/.env); the indexer uses separate ones,
+  // so a healthy indexer on the same chain means the chain is fine and the bot's RPC is the problem
+  for (const [key, v] of venueErrors) {
+    const chainId = Number(key.split("|")[0]);
+    const indexed = i.indexer?.chains.find((c) => c.chainId === chainId)?.alive === true;
     items.push({
       level: "warning",
-      title: `${v.chain} unreadable`,
-      detail: `The bot could not read ${v.chain} for ${v.tickers.join(", ")} (${v.message}), so it trades only on the other venues.`,
+      title: `Bot can't reach ${v.chain}`,
+      detail:
+        `The bot's RPC requests to ${v.chain} fail (${v.message.replace(/\.$/, "")}), so it leaves ${v.chain} out and compares only the other venues for ${v.tickers.join(", ")}.` +
+        (indexed ? ` The chain itself is fine: the indexer still reads it through its own RPC. Check the bot's ${v.chain} RPC URL.` : ""),
       cycleId: v.cycleId,
     });
   }

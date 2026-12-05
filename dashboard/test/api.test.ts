@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- assertions on loose API JSON responses */
-import { importCycleLines, openDb } from "@equitymesh/db";
+import { importCycleLines, openDb, recordChunk } from "@equitymesh/db";
 import { mkdtempSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -9,6 +9,7 @@ import { GET as cycle } from "../app/api/cycles/[id]/route";
 import { GET as cycles } from "../app/api/cycles/route";
 import { GET as health } from "../app/api/health/route";
 import { GET as metrics } from "../app/api/metrics/route";
+import { GET as oracleLatest } from "../app/api/prices/oracle/latest/route";
 import { GET as trades } from "../app/api/trades/route";
 import { resetDbForTests } from "../lib/server/db";
 import { windowStart } from "../lib/server/http";
@@ -28,6 +29,14 @@ beforeAll(async () => {
   resetDbForTests();
   const db = await openDb({ url: process.env.DATABASE_URL });
   await importCycleLines(db, REHEARSAL);
+  // two feed oracles: Base Sepolia pushed 5 min ago, Sepolia stopped 3 h ago
+  const push = (chainId: number, agoMs: number) => ({
+    chainId, txHash: `0x${chainId}`, logIndex: 0, blockNumber: 1, blockTime: Date.now() - agoMs, oracle: "0xf", kind: "feed" as const,
+    ticker: "NVDA", priceE8: "18000000000", observedAtSec: null, marketOpen: true,
+  });
+  for (const [chainId, agoMs] of [[84532, 300_000], [11155111, 10_800_000]]) {
+    await recordChunk(db, { chainId, stream: "core", toBlock: 1, headBlock: 1 }, { oracle: [push(chainId, agoMs)] });
+  }
   db.close();
 });
 
@@ -73,6 +82,16 @@ describe("read-only API", () => {
     const recent = await body(await metrics(get("/api/metrics?window=1h")));
     expect(recent.json.cycles).toBe(0); // the rehearsal is older than an hour
     expect((await metrics(get("/api/metrics?window=2y"))).status).toBe(400);
+  });
+
+  it("lists the newest oracle update per chain and flags the stale one", async () => {
+    const r = await body(await oracleLatest(get("/api/prices/oracle/latest")));
+    expect(r.json.staleAfterSec).toBe(3600);
+    expect(r.json.items.map((o: any) => [o.chainName, o.stale])).toEqual([
+      ["Base Sepolia", false],
+      ["Sepolia", true],
+    ]);
+    expect((await oracleLatest(get("/api/prices/oracle/latest?kind=bogus"))).status).toBe(400);
   });
 
   it("reports the bot as not alive when its last cycle is old", async () => {

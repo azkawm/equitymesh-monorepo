@@ -18,7 +18,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
   const sp = await searchParams;
   const w = typeof sp.window === "string" && isWindow(sp.window) ? sp.window : "24h";
 
-  const [health, status, indexer, markets, partial, metrics, latest] = await Promise.all([
+  const [health, status, indexer, markets, partial, metrics, latest, oracles] = await Promise.all([
     settle(api.health()),
     settle(api.status()),
     settle(api.indexer()),
@@ -26,6 +26,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
     settle(api.cycles({ outcome: "PARTIAL", limit: 1 })),
     settle(api.metrics({ window: w })),
     settle(api.cycles({ limit: 6 })),
+    settle(api.oracleLatest()),
   ]);
 
   const attention = needsAttention({
@@ -33,6 +34,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
     status: status.ok ? status.data : null,
     indexer: indexer.ok ? indexer.data : null,
     markets: markets.ok ? markets.data : null,
+    oracles: oracles.ok ? oracles.data : null,
     partial: partial.ok ? (partial.data.items[0] ?? null) : null,
   });
   const apiDown = !health.ok && !status.ok;
