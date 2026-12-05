@@ -50,36 +50,37 @@ export default async function InventoryPage() {
             {inv.data.chains.map((c) => (
               <Panel key={c.chainId} title={chainName(c.chainId)} meta={<span className="font-mono text-xs text-muted tabular">{usdt(c.total)}</span>}>
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[26rem] text-left text-sm">
+                  {/* phones drop Price (value = balance x price) and tighten cells, so the table fits without scrolling */}
+                  <table className="w-full text-left text-sm sm:min-w-[26rem]">
                     <caption className="sr-only">Balances on {chainName(c.chainId)}</caption>
                     <thead>
                       <tr className="border-b border-border font-mono text-xs text-muted">
-                        <th scope="col" className="px-4 py-2.5 font-normal">Asset</th>
-                        <th scope="col" className="px-4 py-2.5 text-right font-normal">Balance</th>
-                        <th scope="col" className="px-4 py-2.5 text-right font-normal">Price</th>
-                        <th scope="col" className="px-4 py-2.5 text-right font-normal">Value</th>
+                        <th scope="col" className="px-3 py-2.5 sm:px-4 font-normal">Asset</th>
+                        <th scope="col" className="px-3 py-2.5 sm:px-4 text-right font-normal">Balance</th>
+                        <th scope="col" className="hidden px-3 py-2.5 text-right font-normal sm:table-cell sm:px-4">Price</th>
+                        <th scope="col" className="px-3 py-2.5 sm:px-4 text-right font-normal">Value</th>
                       </tr>
                     </thead>
                     <tbody>
                       <tr className="border-b border-border">
-                        <th scope="row" className="px-4 py-2.5 font-mono font-normal">mUSDT</th>
-                        <td className="px-4 py-2.5 text-right font-mono tabular">{units(c.quote, 6)}</td>
-                        <td className="px-4 py-2.5 text-right font-mono tabular text-muted">1.00</td>
-                        <td className="px-4 py-2.5 text-right font-mono tabular">{units(c.quote, 6)}</td>
+                        <th scope="row" className="px-3 py-2.5 sm:px-4 font-mono font-normal">mUSDT</th>
+                        <td className="px-3 py-2.5 sm:px-4 text-right font-mono tabular">{units(c.quote, 6)}</td>
+                        <td className="hidden px-3 py-2.5 text-right font-mono tabular text-muted sm:table-cell sm:px-4">1.00</td>
+                        <td className="px-3 py-2.5 sm:px-4 text-right font-mono tabular">{units(c.quote, 6)}</td>
                       </tr>
                       {c.stocks.map((s) => (
                         <tr key={s.ticker} className="border-b border-border">
-                          <th scope="row" className="px-4 py-2.5 font-mono font-normal">{s.ticker}</th>
-                          <td className="px-4 py-2.5 text-right font-mono tabular">{units(s.balance, STOCK_DECIMALS, 4)}</td>
-                          <td className="px-4 py-2.5 text-right font-mono tabular text-muted">{priceE8(s.priceE8)}</td>
-                          <td className="px-4 py-2.5 text-right font-mono tabular">{s.value === null ? "n/a" : units(s.value, 6)}</td>
+                          <th scope="row" className="px-3 py-2.5 sm:px-4 font-mono font-normal">{s.ticker}</th>
+                          <td className="px-3 py-2.5 sm:px-4 text-right font-mono tabular">{units(s.balance, STOCK_DECIMALS, 4)}</td>
+                          <td className="hidden px-3 py-2.5 text-right font-mono tabular text-muted sm:table-cell sm:px-4">{priceE8(s.priceE8)}</td>
+                          <td className="px-3 py-2.5 sm:px-4 text-right font-mono tabular">{s.value === null ? "n/a" : units(s.value, 6)}</td>
                         </tr>
                       ))}
                       <tr>
-                        <th scope="row" className="px-4 py-2.5 font-mono font-normal">ETH (gas)</th>
-                        <td className="px-4 py-2.5 text-right font-mono tabular">{units(c.ethWei, 18, 5)}</td>
-                        <td className="px-4 py-2.5 text-right font-mono tabular text-muted">n/a</td>
-                        <td className="px-4 py-2.5 text-right font-mono tabular">{c.ethValue === null ? "n/a" : units(c.ethValue, 6)}</td>
+                        <th scope="row" className="px-3 py-2.5 sm:px-4 font-mono font-normal">ETH (gas)</th>
+                        <td className="px-3 py-2.5 sm:px-4 text-right font-mono tabular">{units(c.ethWei, 18, 5)}</td>
+                        <td className="hidden px-3 py-2.5 text-right font-mono tabular text-muted sm:table-cell sm:px-4">n/a</td>
+                        <td className="px-3 py-2.5 sm:px-4 text-right font-mono tabular">{c.ethValue === null ? "n/a" : units(c.ethValue, 6)}</td>
                       </tr>
                     </tbody>
                   </table>
@@ -96,31 +97,49 @@ export default async function InventoryPage() {
         ) : indexer.data.chains.length === 0 ? (
           <p className="px-5 py-6 text-sm text-muted">The indexer has not run yet. Chain prices, the gap chart and swaps need it.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[34rem] text-left text-sm">
-              <caption className="sr-only">Indexer progress per chain</caption>
-              <thead>
-                <tr className="border-b border-border font-mono text-xs text-muted">
-                  <th scope="col" className="px-4 py-2.5 font-normal">Chain</th>
-                  <th scope="col" className="px-4 py-2.5 font-normal">State</th>
-                  <th scope="col" className="px-4 py-2.5 text-right font-normal">Indexed Block</th>
-                  <th scope="col" className="px-4 py-2.5 text-right font-normal">Behind</th>
-                  <th scope="col" className="px-4 py-2.5 text-right font-normal">Updated</th>
-                </tr>
-              </thead>
-              <tbody>
-                {indexer.data.chains.map((c) => (
-                  <tr key={c.chainId} className="border-b border-border last:border-b-0">
-                    <th scope="row" className="px-4 py-2.5 font-normal">{c.name}</th>
-                    <td className="px-4 py-2.5">{c.alive ? <StatusIndicator status="pass" label="Current" /> : <StatusIndicator status="warning" label="Stalled" />}</td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular">{c.indexedBlock.toLocaleString("en-US")}</td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular">{c.lagBlocks.toLocaleString("en-US")} blocks</td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular text-muted">{ago(ageSec(c.updatedAt))}</td>
+          <>
+            {/* phones: one block per chain instead of a five-column scroller */}
+            <ul aria-label="Indexer progress per chain" className="sm:hidden">
+              {indexer.data.chains.map((c) => (
+                <li key={c.chainId} className="border-b border-border px-4 py-3 last:border-b-0">
+                  <p className="flex items-center justify-between gap-3">
+                    <span>{c.name}</span>
+                    {c.alive ? <StatusIndicator status="pass" label="Current" /> : <StatusIndicator status="warning" label="Stalled" />}
+                  </p>
+                  <p className="mt-1 flex flex-wrap gap-x-3 font-mono text-xs text-muted tabular">
+                    <span>block {c.indexedBlock.toLocaleString("en-US")}</span>
+                    <span>{c.lagBlocks.toLocaleString("en-US")} behind</span>
+                    <span>updated {ago(ageSec(c.updatedAt))}</span>
+                  </p>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto sm:block">
+              <table className="w-full min-w-[34rem] text-left text-sm">
+                <caption className="sr-only">Indexer progress per chain</caption>
+                <thead>
+                  <tr className="border-b border-border font-mono text-xs text-muted">
+                    <th scope="col" className="px-4 py-2.5 font-normal">Chain</th>
+                    <th scope="col" className="px-4 py-2.5 font-normal">State</th>
+                    <th scope="col" className="px-4 py-2.5 text-right font-normal">Indexed Block</th>
+                    <th scope="col" className="px-4 py-2.5 text-right font-normal">Behind</th>
+                    <th scope="col" className="px-4 py-2.5 text-right font-normal">Updated</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {indexer.data.chains.map((c) => (
+                    <tr key={c.chainId} className="border-b border-border last:border-b-0">
+                      <th scope="row" className="px-4 py-2.5 font-normal">{c.name}</th>
+                      <td className="px-4 py-2.5">{c.alive ? <StatusIndicator status="pass" label="Current" /> : <StatusIndicator status="warning" label="Stalled" />}</td>
+                      <td className="px-4 py-2.5 text-right font-mono tabular">{c.indexedBlock.toLocaleString("en-US")}</td>
+                      <td className="px-4 py-2.5 text-right font-mono tabular">{c.lagBlocks.toLocaleString("en-US")} blocks</td>
+                      <td className="px-4 py-2.5 text-right font-mono tabular text-muted">{ago(ageSec(c.updatedAt))}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </Panel>
     </div>

@@ -154,7 +154,26 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
           </div>
 
           <Panel title="Per Stock">
-            <div className="overflow-x-auto">
+            {/* phones: one tappable row per stock instead of a six-column scroller */}
+            <ul aria-label="Per stock in this window" className="sm:hidden">
+              {metrics.data.perStock.map((p) => (
+                <li key={p.ticker} className="border-b border-border last:border-b-0">
+                  <Link href={`/markets?ticker=${p.ticker}`} className="block px-4 py-3 hover:bg-surface-raised">
+                    <span className="flex items-center justify-between gap-3 whitespace-nowrap font-mono">
+                      <span className="text-primary">{p.ticker}</span>
+                      <span className="text-sm tabular">{usdt(p.actualNet, true)}</span>
+                    </span>
+                    <span className="mt-1 flex flex-wrap gap-x-3 font-mono text-xs text-muted tabular">
+                      <span>{p.evaluations.toLocaleString("en-US")} evaluations</span>
+                      <span>{p.opportunities} opportunities</span>
+                      <span>{p.trades} trades</span>
+                      <span>last gap {bps(p.lastGapBps)}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto sm:block">
               <table className="w-full min-w-[36rem] text-left text-sm">
                 <caption className="sr-only">Evaluations, opportunities, trades and realized net per stock in this window</caption>
                 <thead>

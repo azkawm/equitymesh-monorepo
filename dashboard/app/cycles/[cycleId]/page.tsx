@@ -200,13 +200,14 @@ export default async function CycleDetailPage({ params }: { params: Params }) {
       {c.costs.estimated ? (
         <Panel title="Costs" meta={<span className="font-mono text-xs text-muted">{qs}</span>}>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[30rem] text-sm">
+            {/* no fixed width below sm: three short columns fit with tighter cells and wrapping labels */}
+            <table className="w-full text-sm sm:min-w-[30rem]">
               <caption className="sr-only">Estimated and actual costs</caption>
               <thead>
                 <tr className="border-b border-border font-mono text-xs text-muted">
-                  <th scope="col" className="px-4 py-2.5 text-left font-normal">Line</th>
-                  <th scope="col" className="px-4 py-2.5 text-right font-normal">Estimated</th>
-                  <th scope="col" className="px-4 py-2.5 text-right font-normal">Actual</th>
+                  <th scope="col" className="px-3 py-2.5 sm:px-4 text-left font-normal">Line</th>
+                  <th scope="col" className="px-3 py-2.5 sm:px-4 text-right font-normal">Estimated</th>
+                  <th scope="col" className="px-3 py-2.5 sm:px-4 text-right font-normal">Actual</th>
                 </tr>
               </thead>
               <tbody>
@@ -219,11 +220,11 @@ export default async function CycleDetailPage({ params }: { params: Params }) {
                   };
                   return (
                     <tr key={r.key} className={`border-b border-border last:border-b-0 ${strong ? "bg-surface-raised" : ""}`}>
-                      <th scope="row" className={`px-4 py-2.5 text-left font-normal ${strong ? "text-text" : "text-muted"}`}>
+                      <th scope="row" className={`px-3 py-2.5 sm:px-4 text-left font-normal ${strong ? "text-text" : "text-muted"}`}>
                         {r.label}
                       </th>
-                      <td className="px-4 py-2.5 text-right font-mono tabular">{show(c.costs.estimated)}</td>
-                      <td className="px-4 py-2.5 text-right font-mono tabular">{show(c.costs.actual)}</td>
+                      <td className="px-3 py-2.5 sm:px-4 text-right font-mono tabular">{show(c.costs.estimated)}</td>
+                      <td className="px-3 py-2.5 sm:px-4 text-right font-mono tabular">{show(c.costs.actual)}</td>
                     </tr>
                   );
                 })}
@@ -282,7 +283,28 @@ export default async function CycleDetailPage({ params }: { params: Params }) {
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
         {c.inventory.before.length > 0 ? (
           <Panel title="Inventory" meta={<span className="font-mono text-xs text-muted">{traded ? `${qs} and ${traded}` : qs}</span>}>
-            <div className="overflow-x-auto">
+            {/* phones: per chain, each asset as before → after */}
+            <ul aria-label="Bot balances per chain before and after the cycle" className="sm:hidden">
+              {c.inventory.before.map((b) => {
+                const a = c.inventory.after?.find((x) => x.chainId === b.chainId);
+                return (
+                  <li key={b.chainId} className="border-b border-border px-4 py-3 last:border-b-0">
+                    <p>{chainName(b.chainId)}</p>
+                    <p className="mt-1 font-mono text-xs tabular">
+                      <span className="text-muted">{qs} </span>
+                      {units(b.quote, qd)} → {a ? units(a.quote, qd) : <span className="text-muted">n/a</span>}
+                    </p>
+                    {traded ? (
+                      <p className="font-mono text-xs tabular">
+                        <span className="text-muted">{traded} </span>
+                        {units(b.stocks[traded] ?? null, 18, 4)} → {a ? units(a.stocks[traded] ?? null, 18, 4) : <span className="text-muted">n/a</span>}
+                      </p>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="hidden overflow-x-auto sm:block">
               <table className="w-full min-w-[30rem] text-sm">
                 <caption className="sr-only">Bot balances per chain before and after the cycle</caption>
                 <thead>
