@@ -70,16 +70,57 @@ sudo nginx -t && sudo systemctl reload nginx
 sudo certbot --nginx -d api-equitymesh.mooo.com
 ```
 
+## CI/CD: automatic deploys
+
+Every push to `main` that touches the backend runs [`.github/workflows/backend.yml`](../.github/workflows/backend.yml):
+
+1. **test**: `npm ci`, typecheck, all workspace tests
+2. **image**: builds the Docker image in GitHub and pushes `ghcr.io/azkawm/equitymesh-backend:<commit>`
+3. **deploy**: SSH to the server with the deploy-only key, which runs `/opt/equitymesh/bin/deploy <commit>`
+   ([`deploy.sh`](deploy.sh)): check the commit is on `main` → pull the image → `git checkout` + `docker compose up`
+   → wait for feed + API healthy, a new bot cycle and a public `/api/health` 200 → **roll back** to the
+   previous commit and image if any check fails (the workflow then fails)
+
+Run it by hand: GitHub → Actions → backend → Run workflow.
+
+| Setting (repo → Settings → Secrets and variables → Actions) | Kind | Value |
+|---|---|---|
+| `DEPLOY_SSH_KEY` | secret | private half of the deploy-only key (never a wallet key) |
+| `DEPLOY_HOST` | variable | `43.156.213.203` |
+| `DEPLOY_KNOWN_HOSTS` | variable | the server's SSH host key line (`ssh-keyscan` output, verified) |
+
+The deploy key is locked in the server's `~/.ssh/authorized_keys` to one command:
+
+```
+command="/opt/equitymesh/bin/deploy",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 ... equitymesh-github-deploy
+```
+
+It cannot open a shell, read files or open tunnels; the script only accepts `deploy <40-hex sha>`
+of a commit on `main`. The script lives outside the repo so a commit cannot change what the key may
+run; after editing `deploy/deploy.sh`, install it by hand:
+`install -m 755 /opt/equitymesh/app/deploy/deploy.sh /opt/equitymesh/bin/deploy`.
+
+The GHCR package must be **public** (the image contains only public code; keys are mounted at
+runtime) so the server can pull without a login: GitHub → your profile → Packages →
+`equitymesh-backend` → Package settings → Change visibility → Public.
+
+Not automated, on purpose: nginx / HTTPS changes (need sudo) and live bot trades.
+
 ## Operate
 
 ```bash
 cd /opt/equitymesh/app
 docker compose ps                                  # status + health
 docker compose logs -f --tail 50 bot               # feed | bot | indexer | api
-git pull && docker compose up -d --build           # update to the latest main
 docker compose restart feed                        # restart one service
 docker compose down                                # stop everything (data stays in ./data)
+
+# deploy / roll back by hand (same as CI): any commit on main whose image is in GHCR
+git fetch -q origin && /opt/equitymesh/bin/deploy deploy $(git rev-parse origin/main)
 ```
+
+The server's checkout is detached at the deployed commit, and `./.env` holds `EQUITYMESH_IMAGE`
+(the image compose runs); both are managed by the deploy script.
 
 Feed admin (prices, push settings), from the laptop:
 

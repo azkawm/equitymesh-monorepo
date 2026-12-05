@@ -13,7 +13,9 @@
 name: equitymesh
 
 x-service: &service
-  image: equitymesh-backend:latest # built by the feed service's "build: ."; never pulled
+  # local: built by the feed service's "build: .". Server: EQUITYMESH_IMAGE=ghcr.io/azkawm/equitymesh-backend:<sha>
+  # in ./.env, written by deploy/deploy.sh after it pulled that image (compose itself never pulls)
+  image: ${EQUITYMESH_IMAGE:-equitymesh-backend:latest}
   pull_policy: never
   init: true
   restart: unless-stopped
