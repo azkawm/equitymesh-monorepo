@@ -55,7 +55,7 @@ flowchart TB
     OWNER -->|"setPrice"| ORA
     OWNER -->|"mint, setUIMultiplier"| STK
     OWNER -->|"mint"| USDT
-    FEED -->|"push prices (updater: bot wallet)"| PO
+    FEED -->|"push prices (updater: deployer wallet)"| PO
     F -.->|"deploys at flag-encoded address"| HOOK
     TRADER -.->|"quote before trading"| Q
     Q -.->|"simulated swap"| PM
@@ -72,7 +72,7 @@ flowchart TB
 | `MockOracle` | Reference price (`latestRoundData`, 8 decimals, USD). One per stock (`m<TICKER> / USD`, the starting price) and one `ETH / USD` (gas costing, placeholder 3,000). | No | Owner can `setPrice` |
 | `EquityMeshHook` | v4 hook: pool-creation allowlist, emergency pause, per-swap size limit per pool, swap event. | No | Owner can `setPaused`, `setSwapLimit` |
 | `EquityMeshRouter` | Swap entry point with **on-chain** min-out + deadline, plus owner-only liquidity. | No | Owner-only `modifyLiquidity` |
-| `PriceOracle` | Not in this repo: the team price feed's contract ([hafidabid/mock-oracle-multichain](https://github.com/hafidabid/mock-oracle-multichain)), one per chain, listed in `feed/oracles.json`. No EquityMesh contract reads it; the indexer records its updates. | — | Deployer (admin, asset manager), bot wallet (updater) |
+| `PriceOracle` | Not in this repo: the team price feed's contract ([hafidabid/mock-oracle-multichain](https://github.com/hafidabid/mock-oracle-multichain)), one per chain, listed in `feed/oracles.json`. No EquityMesh contract reads it; the indexer records its updates. | — | Deployer (admin, asset manager, updater the feed uses); bot wallet (original updater, still enabled) |
 
 Token decimals are defined once, in `contracts/script/utils/PriceMath.sol` (`QUOTE_DECIMALS = 6`,
 `STOCK_DECIMALS = 18`, `PRICE_DECIMALS = 8`) and mirrored in `bot/src/config/assets.ts`. The deploy script and
@@ -340,10 +340,10 @@ pinned commit) with EquityMesh's settings and wallets. It does not copy that rep
 | HTTP API (what the bot reads) | `GET /api/v1/prices/symbol/NASDAQ/<TICKER>`, USD with 8 decimals; format `equity-oracle` ([`PRICE_API.md`](PRICE_API.md)). Polled from the source every 30 s. |
 | On-chain push | to the `PriceOracle` on each chain (`feed/oracles.json`): at least every 10 min (heartbeat) or on a 50 bps move |
 | Contract staleness | PriceOracle `maxPriceAge` 3600 s |
-| Wallets | deployer = admin and asset manager; **bot wallet = updater** (pushes prices) |
+| Wallets | deployer = admin, asset manager and **updater** (pushes prices; `FEED_UPDATER`, default `deployer`) |
 | CLI | `feed:plan` (read-only), `feed:deploy`, `feed:seed` (tickers, chains, token addresses from the deployment JSONs), `feed:start` |
 
-Only one feed may run at a time: it signs with the bot wallet, and a second pusher would collide on nonces. The
+Only one feed may run at a time: it signs with the deployer wallet, and a second pusher would collide on nonces. The
 server's feed is the only pusher; a local bot points at the public price API instead.
 
 ### 2.5 Hedera testnet (SaucerSwap V2): Built, not deployed
@@ -717,8 +717,6 @@ The gap after scenario 1 settles at 0.60%, exactly the round-trip LP fee: arbitr
 - **The on-chain PriceOracle is informational.** The bot reads the feed's HTTP API, not the PriceOracle; no EquityMesh
   contract reads it either. The indexer and dashboard show its updates. The ETH / USD MockOracle stays a placeholder
   (3,000).
-- **Shared wallet.** The feed pushes prices with the bot wallet, so in LIVE mode a feed push and a bot swap can pick the
-  same nonce and one fails. Switch the updater to the noise-trader wallet (`FEED_UPDATER=noise`) if that happens.
 - **Pools do not follow the reference price.** If a stock's reference moves more than 10% from its pools, every trade in
   that stock is rejected with `POOL_ORACLE_DEVIATION` until the pools are moved (`PriceShock.s.sol`).
 - **ERC-8056 multiplier is read, not applied.** The bot logs each stock's `uiMultiplier` but compares raw pool prices

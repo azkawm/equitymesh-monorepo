@@ -39,8 +39,9 @@ const schema = z.object({
 
   /** where hafidabid/mock-oracle-multichain is cloned; default: next to this repo */
   FEED_DIR: z.string().default(path.resolve(REPO_ROOT, "..", "mock-oracle-multichain")),
-  /** wallet that pushes prices (PriceOracle updater role): bot (default) or noise */
-  FEED_UPDATER: z.enum(["bot", "noise"]).default("bot"),
+  /** wallet that pushes prices (PriceOracle updater role). deployer (default): its own wallet, so feed pushes never
+   *  share a nonce with bot trades or noise swaps. bot / noise: only for an oracle whose updater is that wallet. */
+  FEED_UPDATER: z.enum(["deployer", "bot", "noise"]).default("deployer"),
   /** PriceOracle maxPriceAge (contract): must stay well above the heartbeat or getPrice() reports stale */
   FEED_ORACLE_MAX_AGE_SEC: int(60, 7 * 86400).default(3600),
 
@@ -91,10 +92,11 @@ export const rpcUrl = (env: FeedEnv, c: FeedChain): string => env[c.rpcEnv] ?? c
 
 export function signers(env: FeedEnv) {
   const deployer = privateKeyToAccount(env.DEPLOYER_PRIVATE_KEY as Hex);
-  const updaterKey = env.FEED_UPDATER === "noise" ? env.NOISE_TRADER_PRIVATE_KEY : env.BOT_PRIVATE_KEY;
-  if (!updaterKey) throw new Error("FEED_UPDATER=noise needs NOISE_TRADER_PRIVATE_KEY");
+  const updaterKey =
+    env.FEED_UPDATER === "noise" ? env.NOISE_TRADER_PRIVATE_KEY : env.FEED_UPDATER === "bot" ? env.BOT_PRIVATE_KEY : env.DEPLOYER_PRIVATE_KEY;
+  if (!updaterKey) throw new Error(`FEED_UPDATER=${env.FEED_UPDATER} needs its private key in contracts/.env`);
   const updater = privateKeyToAccount(updaterKey as Hex);
-  // admin + asset manager = deployer (registers tickers / tokens); updater = the pushing wallet
+  // admin + asset manager = deployer (registers tickers / tokens); updater = the pushing wallet (deployer by default)
   return { deployer, admin: deployer.address, manager: deployer, updater, updaterKey: updaterKey as Hex };
 }
 

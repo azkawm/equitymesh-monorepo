@@ -26,7 +26,7 @@ Addresses: `contracts/deployments/<chainId>.json` (hook, router, stocks, pools) 
 | Path | What | Docs |
 |---|---|---|
 | `contracts/` | Foundry: `EquityMeshHook`, `EquityMeshRouter`, mocks (`MockUSDT`, `MockOracle`, `MockStock8056`), deploy/ops scripts in `script/` | [contracts/README.md](contracts/README.md) |
-| `bot/` | arbitrage bot: monitor → strategy → risk → executor, DRY_RUN by default | [docs/BOT_SPEC.md](docs/BOT_SPEC.md) |
+| `bot/` | arbitrage bot: monitor → strategy → risk → executor, DRY_RUN by default; also the noise trader (`src/noise/`, `npm run noise`) | [docs/BOT_SPEC.md](docs/BOT_SPEC.md) |
 | `indexer/` | reads swap / pool events from the chains into SQLite | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | `feed/` | launcher for the team price feed ([hafidabid/mock-oracle-multichain](https://github.com/hafidabid/mock-oracle-multichain), pinned commit) that pushes prices to the PriceOracles | [feed/README.md](feed/README.md) |
 | `packages/core` | shared price math, units, deployments loader | |
@@ -64,8 +64,10 @@ docker compose up -d --build           # the whole backend locally
   - `/api/*`: bot status, cycles, swaps, prices, health (see [docs/API.md](docs/API.md))
   - `/api/v1/prices/symbol/NASDAQ/<TICKER>`: live feed prices
   - GET only, CORS `*`, rate limited; everything else returns 404 (the feed admin API is private)
-- Runs as Docker Compose (`feed`, `bot`, `indexer`, `api`, `landing`) on one shared server, with CPU / memory
-  limits per service in `docker-compose.yml` (`api` and `landing` 1 CPU / 2 GB each). The bot runs in **DRY_RUN** there.
+- Runs as Docker Compose (`feed`, `bot`, `noise`, `indexer`, `api`, `landing`) on one shared server, with CPU / memory
+  limits per service in `docker-compose.yml` (`api` and `landing` 1 CPU / 2 GB each). The bot is DRY_RUN and the
+  noise trader is off unless the server-only `ops.env` switches them on (see "Live bot and noise trader" in
+  [deploy/README.md](deploy/README.md)).
 - **CI/CD** ([.github/workflows/backend.yml](.github/workflows/backend.yml)): every push to `main`
   that touches the backend runs typecheck + tests, builds `ghcr.io/azkawm/equitymesh-backend:<sha>`,
   and deploys it over SSH with health checks and **automatic rollback**. Docs-only changes do not deploy.
@@ -78,10 +80,12 @@ docker compose up -d --build           # the whole backend locally
 1. **No secrets in git, ever.** Wallet private keys live only in `contracts/.env` (gitignored) on
    the laptop and the server. Don't print, read out, copy or commit `.env` files. The repo is public.
 2. **No testnet transactions without the owner's OK**: no `forge script --broadcast`, no
-   `feed:deploy`, no LIVE bot (`DRY_RUN=false` / `--live`), no Hedera deploy.
+   `feed:deploy`, no LIVE bot (`DRY_RUN=false` / `--live`), no live noise trader (`NOISE_MODE=live`), no Hedera deploy.
 3. **Only one price feed may run at a time.** The server's feed is the only pusher. It signs with
-   the bot wallet, so a second feed (e.g. on your laptop) would collide on nonces. Point a local
-   bot at the public price API instead.
+   the deployer wallet, so a second feed (e.g. on your laptop) would collide on nonces. Point a local
+   bot at the public price API instead. **One sender per wallet**: feed = deployer, bot = bot wallet,
+   `noise` service = noise trader wallet. So no `PriceShock.s.sol` while `noise` is live, and keep
+   deployer scripts (`AddStock`, `SetPaused`, `Disburse`) rare: a clash makes the feed stop that chain.
 4. **Work on a branch, open a PR to `main`.** Merging to `main` deploys the backend automatically,
    so keep `npm run typecheck && npm test` green.
 5. TypeScript for all new code. Don't run `npm audit fix --force` (it breaks viem / the Hedera SDK).

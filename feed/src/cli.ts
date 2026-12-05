@@ -12,12 +12,21 @@ const USAGE = `EquityMesh price feed (hafidabid/mock-oracle-multichain, cloned a
   npm run feed:plan                          read-only: settings, wallets, balances, PriceOracle deploy estimate per chain
   npm run feed:deploy -- --chain 84532       deploy the PriceOracle on one chain (repeat --chain, or --all); records feed/oracles.json
   npm run feed:seed                          register our tickers, chains and token addresses in the feed's database
+  npm run feed:set-updater                   read-only: is the FEED_UPDATER wallet an updater on every PriceOracle?
+  npm run feed:set-updater -- --send         if not: the deployer (admin) grants it with setUpdater(wallet, true)
   npm run feed:start                         run the feed (HTTP API + dashboard on 127.0.0.1:3000, pushes prices on-chain)
 
 seed options: --price NVDA=181.25 (repeatable; default: each stock's MockOracle on Base Sepolia)`;
 
 const oracleAbi = parseAbi([
   "function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)",
+]);
+
+/** The team's PriceOracle: admin + updater roles. */
+const priceOracleAbi = parseAbi([
+  "function admin() view returns (address)",
+  "function updaters(address) view returns (bool)",
+  "function setUpdater(address account, bool enabled)",
 ]);
 
 function artifact(env: FeedEnv): { abi: Abi; bytecode: Hex } {
@@ -42,7 +51,7 @@ async function plan(env: FeedEnv) {
   console.log(`push policy   heartbeat ${env.HEARTBEAT_MS / 1000}s, deviation ${env.DEVIATION_THRESHOLD_BPS} bps, poll ${env.POLLING_INTERVAL_MS / 1000}s (first start only; then the feed's Settings page)`);
   console.log(`contract age  maxPriceAge ${env.FEED_ORACLE_MAX_AGE_SEC}s   simulation on-chain: ${env.ALLOW_SIMULATION_ONCHAIN}`);
   console.log(`roles         admin + asset manager ${s.deployer.address} (deployer), updater ${s.updater.address} (${env.FEED_UPDATER})`);
-  if (env.FEED_UPDATER === "bot") console.log("              note: the bot also trades from this wallet; feed pushes and bot swaps share its nonce");
+  if (env.FEED_UPDATER !== "deployer") console.log(`              note: the ${env.FEED_UPDATER} wallet also trades; feed pushes and its swaps share a nonce`);
   const data = deployData(env);
   for (const c of FEED_CHAINS) {
     const pc = clientFor(env, c);
@@ -61,6 +70,56 @@ async function plan(env: FeedEnv) {
   }
   const pending = FEED_CHAINS.filter((c) => !oracles[String(c.chainId)]);
   console.log(pending.length ? `\nnext: npm run feed:deploy -- ${pending.map((c) => `--chain ${c.chainId}`).join(" ")}` : "\nall PriceOracles deployed; next: npm run feed:seed, then npm run feed:start");
+}
+
+/**
+ * Makes the FEED_UPDATER wallet an updater on every deployed PriceOracle (admin = deployer).
+ * Read-only unless `send`. Idempotent: chains where it already is are skipped. Returns the chains
+ * where the wallet still is NOT an updater.
+ */
+async function setUpdater(env: FeedEnv, send: boolean): Promise<string[]> {
+  const s = signers(env);
+  const oracles = readOracles();
+  const missing: string[] = [];
+  console.log(`updater wallet ${s.updater.address} (FEED_UPDATER=${env.FEED_UPDATER})${send ? "" : "  [read-only; --send to grant]"}`);
+  for (const c of FEED_CHAINS) {
+    const rec = oracles[String(c.chainId)];
+    if (!rec) continue;
+    const pc = clientFor(env, c);
+    const oracle = rec.address as Address;
+    const [admin, enabled] = await Promise.all([
+      pc.readContract({ address: oracle, abi: priceOracleAbi, functionName: "admin" }),
+      pc.readContract({ address: oracle, abi: priceOracleAbi, functionName: "updaters", args: [s.updater.address] }),
+    ]);
+    if (enabled) {
+      console.log(`${c.name.padEnd(17)} ${oracle}: already an updater`);
+      if (send && rec.updater !== s.updater.address) writeOracle(c.chainId, { ...rec, updater: s.updater.address });
+      continue;
+    }
+    if (admin.toLowerCase() !== s.deployer.address.toLowerCase()) {
+      throw new Error(`${c.name}: PriceOracle admin is ${admin}, not the deployer ${s.deployer.address}`);
+    }
+    if (!send) {
+      console.log(`${c.name.padEnd(17)} ${oracle}: NOT an updater (deployer has ${formatEther(await pc.getBalance({ address: s.deployer.address })).slice(0, 8)} ETH)`);
+      missing.push(c.name);
+      continue;
+    }
+    const wallet = createWalletClient({ account: s.deployer, transport: http(rpcUrl(env, c)) });
+    const hash = await wallet.writeContract({ address: oracle, abi: priceOracleAbi, functionName: "setUpdater", args: [s.updater.address, true], chain: null });
+    console.log(`${c.name.padEnd(17)} setUpdater tx ${hash}`);
+    const r = await pc.waitForTransactionReceipt({ hash, timeout: 600_000 });
+    if (r.status !== "success") throw new Error(`${c.name}: setUpdater reverted (${hash})`);
+    // load-balanced public RPCs (Unichain) can answer from a node a block behind: re-read a few times
+    let now = false;
+    for (let i = 0; i < 6 && !now; i++) {
+      if (i > 0) await new Promise((res) => setTimeout(res, 3_000));
+      now = await pc.readContract({ address: oracle, abi: priceOracleAbi, functionName: "updaters", args: [s.updater.address], blockNumber: r.blockNumber });
+    }
+    if (!now) throw new Error(`${c.name}: setUpdater mined but updaters(${s.updater.address}) still reads false (${hash})`);
+    writeOracle(c.chainId, { ...rec, updater: s.updater.address });
+    console.log(`${c.name.padEnd(17)} ${oracle}: updater granted (${c.explorer}/tx/${hash})`);
+  }
+  return missing;
 }
 
 async function deploy(env: FeedEnv, chainIds: number[]) {
@@ -165,7 +224,13 @@ async function seed(env: FeedEnv, priceArgs: string[]) {
 async function main() {
   const { positionals, values } = parseArgs({
     allowPositionals: true,
-    options: { chain: { type: "string", multiple: true }, all: { type: "boolean", default: false }, price: { type: "string", multiple: true }, help: { type: "boolean", default: false } },
+    options: {
+      chain: { type: "string", multiple: true },
+      all: { type: "boolean", default: false },
+      price: { type: "string", multiple: true },
+      send: { type: "boolean", default: false },
+      help: { type: "boolean", default: false },
+    },
   });
   const cmd = positionals[0];
   if (values.help || !cmd) return console.log(USAGE);
@@ -180,7 +245,15 @@ async function main() {
     }
     case "seed":
       return seed(env, values.price ?? []);
+    case "set-updater":
+      await setUpdater(env, values.send);
+      return;
     case "start": {
+      // a wallet without the updater role makes every push revert: say so loudly, in the background (never delays the start)
+      void setUpdater(env, false).then(
+        (missing) => missing.length && console.log(`WARNING: feed pushes will revert on ${missing.join(", ")}: run npm run feed:set-updater -- --send`),
+        (err: Error) => console.log(`updater check skipped: ${err.message.split("\n")[0]}`),
+      );
       const admin = adminSecrets(env);
       console.log(`feed: http://${env.HOST}:${env.PORT}  (login ${admin.username}; password${admin.file ? ` in ${admin.file}` : " from the environment"})`);
       process.exitCode = await runFeed(env, ["backend/src/server.js"]);

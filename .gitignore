@@ -19,3 +19,6 @@ Thumbs.db
 
 # Hedera deploy progress (hedera/src/deploy.ts); addresses only, local to the machine that deploys
 /hedera/state/
+
+# Server-only operating switches (DRY_RUN, NOISE_MODE, NOISE_UNTIL); see docker-compose.yml
+/ops.env

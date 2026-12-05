@@ -17,7 +17,7 @@ const ADMIN = { username: "admin", password: "p".repeat(12), apiKey: "k".repeat(
 describe("settings", () => {
   it("defaults to a 10 minute heartbeat, 50 bps, simulation on-chain, 1 h contract max age", () => {
     const env = loadFeedEnv(KEYS, []);
-    expect(env).toMatchObject({ HEARTBEAT_MS: 600_000, DEVIATION_THRESHOLD_BPS: 50, POLLING_INTERVAL_MS: 30_000, ALLOW_SIMULATION_ONCHAIN: "true", FEED_ORACLE_MAX_AGE_SEC: 3600, FEED_UPDATER: "bot" });
+    expect(env).toMatchObject({ HEARTBEAT_MS: 600_000, DEVIATION_THRESHOLD_BPS: 50, POLLING_INTERVAL_MS: 30_000, ALLOW_SIMULATION_ONCHAIN: "true", FEED_ORACLE_MAX_AGE_SEC: 3600, FEED_UPDATER: "deployer" });
   });
 
   it("lets feed/.env and the shell override them (shell wins)", () => {
@@ -29,10 +29,11 @@ describe("settings", () => {
     expect(env.DEVIATION_THRESHOLD_BPS).toBe(100);
   });
 
-  it("maps our wallets onto the feed's roles: updater = bot by default, admin + manager = deployer", () => {
+  it("maps our wallets onto the feed's roles: updater + admin + manager = deployer by default", () => {
     const env = loadFeedEnv(KEYS, []);
     const out = feedProcessEnv(env, ADMIN);
-    expect(out.ORACLE_UPDATER_PRIVATE_KEY).toBe(KEYS.BOT_PRIVATE_KEY);
+    expect(out.ORACLE_UPDATER_PRIVATE_KEY).toBe(KEYS.DEPLOYER_PRIVATE_KEY); // own wallet: never shares a nonce with the bot
+    expect(feedProcessEnv(loadFeedEnv({ ...KEYS, FEED_UPDATER: "bot" }, []), ADMIN).ORACLE_UPDATER_PRIVATE_KEY).toBe(KEYS.BOT_PRIVATE_KEY);
     expect(out.ASSET_MANAGER_PRIVATE_KEY).toBe(KEYS.DEPLOYER_PRIVATE_KEY);
     expect(out.ORACLE_ADMIN_ADDRESS).toBe(privateKeyToAccount(KEYS.DEPLOYER_PRIVATE_KEY).address);
     expect(out.DEMO_MODE).toBe("false");
