@@ -170,7 +170,7 @@ function TradeCard({ t }: { t: TradeItem }) {
                 {l.revertReason ? <p className="mt-1 text-danger">revert: {l.revertReason}</p> : null}
                 <p className="mt-1">
                   {l.explorerUrl && l.txHash ? (
-                    <a href={l.explorerUrl} title={l.txHash} className="inline-flex min-h-9 items-center gap-1 text-primary underline-offset-4 hover:underline">
+                    <a href={l.explorerUrl} title={l.txHash} className="inline-flex min-h-11 items-center gap-1 text-primary underline-offset-4 hover:underline">
                       {shortHex(l.txHash, 8, 6)}
                       <ArrowUpRight aria-hidden="true" size={12} />
                       <span className="sr-only"> (opens block explorer)</span>

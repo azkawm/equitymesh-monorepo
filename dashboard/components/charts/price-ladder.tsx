@@ -2,11 +2,8 @@ import { chainName } from "@/lib/server/chains";
 import { bps, priceE8 } from "@/lib/format";
 import type { CycleRecord } from "@/lib/types/cycle-record";
 
-// Venue prices and the reference on one axis, so the gap the bot traded is visible
-// at a glance. Emphasis, not categories: the two traded venues in brand blue, any
-// other venue gray (pair validated: ΔE 16+ normal and CVD vs #0d0d0e). Every price
-// is printed as a label, so nothing hides behind hover; the venue table above is
-// the table view.
+// Venue prices and the reference on one axis: traded venues blue, others gray, every price
+// printed as a label so nothing hides behind hover.
 
 type Market = NonNullable<CycleRecord["market"]>;
 

@@ -3,10 +3,7 @@
 import { useRef } from "react";
 import { gsap, MOTION_OK, useGSAP } from "@/lib/gsap";
 
-// Hover layer for a .dot-plane section: the dots near the cursor light up silver
-// with a soft halo, like the coordinate plane registering the pointer. Same dot grid
-// as .dot-plane, masked to a soft circle that follows the mouse. Mouse only
-// (touch has no hover), and absent under reduced motion.
+// Lights the .dot-plane dots near the cursor in silver. Mouse only, and off under reduced motion.
 export function DotGlow() {
   const ref = useRef<HTMLDivElement>(null);
 

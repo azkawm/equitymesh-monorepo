@@ -1,7 +1,5 @@
-// Response shapes of the read-only API (docs/API.md). Database rows come straight from
-// @equitymesh/db (type-only imports: no database code reaches the UI); the extra fields the
-// route handlers add (chainName, explorerUrl, valuations) are declared here, next to the
-// route that adds them.
+// API response shapes (docs/API.md): rows are type-only imports from @equitymesh/db, plus the
+// fields the route handlers add.
 import type { CycleSummary, IndexerCursor, LegRow, MarketLatest, Metrics, OraclePriceItem, Page, ReferencePricePoint, SwapItem, Trade } from "@equitymesh/db";
 import type { ChainCandles, GapSample, Interval } from "../server/series";
 

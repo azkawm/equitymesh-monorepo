@@ -1,5 +1,4 @@
-// Public URLs baked in at build time. NEXT_PUBLIC_ so client components (the navigation, the live
-// panel) get the same value as the server HTML: Next inlines them, so set them before `npm run export`.
+// Public URLs inlined at build time (NEXT_PUBLIC_, so client components match the HTML).
 // A bad value fails the build instead of shipping a broken link.
 function publicUrl(name: string, raw: string | undefined): string | null {
   if (!raw) return null;

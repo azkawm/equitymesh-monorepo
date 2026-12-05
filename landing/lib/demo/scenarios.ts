@@ -1,10 +1,8 @@
 import { pct, pctFloor, quoteOutForExactIn, signedUsd, simulateArbitrage, usd, type TradeInputs, type TradeResult } from "./amm";
 import type { Phase } from "./state-machine";
 
-// Illustrative inputs from the landing brief. Chain names follow the repo's real
-// first trade route (buy Unichain Sepolia, sell Base Sepolia); the numbers do not.
-// The asset is mAAPL, one of the deployed mock US stocks; its pools quote in mUSDT,
-// so USD prices match the real venues even though these values are illustrative.
+// Illustrative inputs from the landing brief: real route and asset (mAAPL, Unichain to Base),
+// made-up numbers.
 export const DEMO_INPUTS: TradeInputs = {
   buyPool: { stock: 1000, quote: 245_000 },
   sellPool: { stock: 1000, quote: 255_000 },

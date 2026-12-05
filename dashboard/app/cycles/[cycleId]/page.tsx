@@ -98,7 +98,37 @@ export default async function CycleDetailPage({ params }: { params: Params }) {
       {c.market ? (
         <Panel title={`Market · ${c.market.ticker}`} meta={<span className="font-mono text-xs text-muted">gap {bps(c.market.gapBps)}</span>}>
           <PriceLadder market={c.market} buyChainId={c.proposal?.buyChainId ?? null} sellChainId={c.proposal?.sellChainId ?? null} quoteSymbol={qs} />
-          <div className="overflow-x-auto border-t border-border">
+          {/* below md: one block per venue, so the hook state is never scrolled off-screen */}
+          <ul aria-label="Venue prices at the start of the cycle" className="border-t border-border md:hidden">
+            {c.market.venues.map((v) => (
+              <li key={v.chainId} className="border-b border-border px-4 py-3 last:border-b-0">
+                <p className="flex flex-wrap items-baseline gap-x-2">
+                  <span>{v.name}</span>
+                  {c.proposal?.buyChainId === v.chainId ? <span className="font-mono text-xs text-signal">buy</span> : null}
+                  {c.proposal?.sellChainId === v.chainId ? <span className="font-mono text-xs text-signal">sell</span> : null}
+                </p>
+                <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
+                  <div>
+                    <dt className="font-mono text-xs text-muted">Mid ({qs})</dt>
+                    <dd className="font-mono tabular">{priceE8(v.midPriceE8)}</dd>
+                  </div>
+                  <div>
+                    <dt className="font-mono text-xs text-muted">vs Reference</dt>
+                    <dd className="font-mono tabular">{bps(v.deviationBps)}</dd>
+                  </div>
+                  <div>
+                    <dt className="font-mono text-xs text-muted">Hook</dt>
+                    <dd>{v.hook.paused ? <StatusIndicator status="warning" label="Paused" /> : <StatusIndicator status="pass" label="Live" />}</dd>
+                  </div>
+                  <div>
+                    <dt className="font-mono text-xs text-muted">Reference Age</dt>
+                    <dd className="font-mono tabular">{v.oracle.ageSec}s</dd>
+                  </div>
+                </dl>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto border-t border-border md:block">
             <table className="w-full min-w-[40rem] text-left text-sm">
               <caption className="sr-only">Venue prices at the start of the cycle</caption>
               <thead>
@@ -231,7 +261,7 @@ export default async function CycleDetailPage({ params }: { params: Params }) {
                     {l.revertReason ? <p className="mt-1 text-danger">revert: {l.revertReason}</p> : null}
                     <p className="mt-1">
                       {link ? (
-                        <a href={link} className="inline-flex min-h-9 items-center gap-1 text-primary underline-offset-4 hover:underline">
+                        <a href={link} className="inline-flex min-h-11 items-center gap-1 text-primary underline-offset-4 hover:underline">
                           View transaction <ArrowUpRight aria-hidden="true" size={12} />
                         </a>
                       ) : l.status === "NOT_SENT" ? (

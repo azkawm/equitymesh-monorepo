@@ -4,13 +4,8 @@ import Link from "next/link";
 import { useState, type KeyboardEvent } from "react";
 import { hhmmOrDate, ticksFor, useWidth } from "./axis";
 
-// Cross-chain gap over time for one stock (/api/prices/gap: every chain's last pool price at
-// each bucket end). The question it answers: did the bot act when the gap was wide, and was the
-// market quiet otherwise?
-//
-// Colors (validated with the dataviz palette script against #0d0d0e): the line is neutral gray
-// so it never competes with the status markers; markers are status colors with distinct shapes
-// (filled circle / ring / cross / triangle) as the secondary encoding.
+// Did the bot act when the cross-chain gap was wide? Gray line so the status markers stand out;
+// each marker has its own shape too, so color is never the only cue.
 
 export type GapEvent = "EXECUTED" | "SIMULATED" | "REJECTED" | "PARTIAL";
 export type GapPoint = { t: number; gapBps: number | null; note?: string };
@@ -197,14 +192,14 @@ export function GapChart({
         <div style={{ height: M.top + PLOT_H + AXIS_H }} />
       )}
 
-      {/* event markers link to their cycle; HTML anchors give a real 24px hit area and focus */}
+      {/* event markers link to their cycle: an 18px mark in a 44px hit area; overlapping dry-run rings sit underneath, Tab reaches each */}
       {width > 0
         ? drawOrder.map((m) => (
             <Link
               key={m.cycleId}
               href={`/cycles/${m.cycleId}`}
               aria-label={`${EVENT_STYLE[m.event].label} at ${hhmmss(m.t)} UTC, gap ${pct(m.gapBps)}. Open cycle.`}
-              className="absolute grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-signal"
+              className="absolute grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-signal"
               style={{ left: x(m.t), top: y(m.gapBps) }}
             >
               <svg width="18" height="18" aria-hidden="true">

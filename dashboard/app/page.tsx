@@ -127,7 +127,8 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
               </Panel>
 
               <Panel title="Execution" meta={<span className="font-mono text-xs text-muted tabular">{metrics.data.execution.attempted} live attempts</span>}>
-                <dl className="grid gap-x-8 p-5 sm:grid-cols-2">
+                {/* two inner columns only from xl: below that a column is too narrow for label, value and hint */}
+                <dl className="grid gap-x-8 p-5 xl:grid-cols-2">
                   <div>
                     <Metric
                       label="Success rate"
@@ -170,7 +171,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
                   {metrics.data.perStock.map((p) => (
                     <tr key={p.ticker} className="border-b border-border last:border-b-0">
                       <th scope="row" className="px-4 py-2.5 font-normal">
-                        <Link href={`/markets?ticker=${p.ticker}`} className="-my-2.5 inline-flex min-h-11 items-center font-mono text-primary underline-offset-4 hover:underline">
+                        <Link href={`/markets?ticker=${p.ticker}`} className="-my-2.5 inline-flex min-h-11 min-w-11 items-center font-mono text-primary underline-offset-4 hover:underline">
                           {p.ticker}
                         </Link>
                       </th>
@@ -191,7 +192,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
       <Panel
         title="Latest Cycles"
         meta={
-          <Link href="/cycles" className="inline-flex min-h-9 items-center gap-1 font-mono text-xs text-primary underline-offset-4 hover:underline">
+          <Link href="/cycles" className="-my-2 inline-flex min-h-11 items-center gap-1 font-mono text-xs text-primary underline-offset-4 hover:underline">
             All cycles
             <ArrowRight aria-hidden="true" size={13} />
           </Link>

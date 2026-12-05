@@ -42,12 +42,13 @@ export function PolicyInspector() {
               <caption className="sr-only">
                 Six policy checks, what each guards, its limit, and the result in the profitable and stale reference scenarios.
               </caption>
-              <thead className="hidden md:table-header-group">
-                <tr className="border-b border-border font-mono text-xs text-muted">
-                  <th scope="col" className="px-6 py-3 font-normal">Check</th>
-                  <th scope="col" className="px-4 py-3 font-normal">Limit</th>
+              {/* phones: the column labels show once here instead of inside every check */}
+              <thead className="block md:table-header-group">
+                <tr className="grid grid-cols-[0.8fr_1fr_1fr] gap-x-4 border-b border-border px-4 py-3 font-mono text-xs text-muted md:table-row md:p-0">
+                  <th scope="col" className="hidden px-6 py-3 font-normal md:table-cell">Check</th>
+                  <th scope="col" className="font-normal md:px-4 md:py-3">Limit</th>
                   {columns.map((c) => (
-                    <th key={c.label} scope="col" className="px-4 py-3 font-normal">
+                    <th key={c.label} scope="col" className="font-normal md:px-4 md:py-3">
                       {c.label}
                     </th>
                   ))}
@@ -55,19 +56,18 @@ export function PolicyInspector() {
               </thead>
               <tbody>
                 {profitable.policy.map((check, i) => (
-                  <tr key={check.id} className="grid grid-cols-2 gap-x-4 gap-y-2 border-b border-border px-4 py-4 last:border-b-0 md:table-row md:p-0">
-                    <th scope="row" className="col-span-2 font-normal md:px-6 md:py-5">
+                  // phones: the check across the full width, then limit and both results under the header's columns
+                  <tr key={check.id} className="grid grid-cols-[0.8fr_1fr_1fr] gap-x-4 gap-y-3 border-b border-border px-4 py-4 last:border-b-0 md:table-row md:p-0">
+                    <th scope="row" className="col-span-3 font-normal md:px-6 md:py-5">
                       <span className="block text-base font-medium text-text">{check.name}</span>
                       <span className="mt-1 block text-sm text-muted">{RULE[check.id].guards}</span>
                       <span className="mt-1 block font-mono text-xs text-muted">{check.code}</span>
                     </th>
-                    <td className="col-span-2 font-mono text-sm text-text tabular md:px-4 md:py-5">
-                      <span className="text-muted md:hidden">Limit </span>
+                    <td className="font-mono text-sm text-text tabular md:px-4 md:py-5">
                       {RULE[check.id].limit ?? <span className="text-muted">n/a</span>}
                     </td>
                     {columns.map((c) => (
                       <td key={c.label} className="md:px-4 md:py-5">
-                        <span className="block font-mono text-xs text-muted md:hidden">{c.label}</span>
                         <StatusIndicator status={c.checks[i].status} />
                       </td>
                     ))}

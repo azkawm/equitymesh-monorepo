@@ -3,10 +3,8 @@
 import { useRef } from "react";
 import { gsap, MOTION_OK, useGSAP } from "@/lib/gsap";
 
-// A signal line that fills the architecture rail as the reader scrolls through
-// it, so the pipeline reads as one flow from issuer console to audit evidence.
-// Scrubbed, never pinned: scrolling stays the reader's. Without motion the line
-// is simply absent and the grey rail stands alone.
+// Fills the architecture rail as the reader scrolls, so the pipeline reads as one flow.
+// Scrubbed, never pinned; under reduced motion only the gray rail shows.
 export function PipelineFlow({ className }: { className: string }) {
   const ref = useRef<HTMLSpanElement>(null);
 

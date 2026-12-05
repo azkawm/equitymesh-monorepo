@@ -15,7 +15,8 @@ const TABS = [
 export function NavTabs() {
   const path = usePathname();
   return (
-    <nav aria-label="Sections" className="-mb-px flex gap-1 overflow-x-auto">
+    // phones get tighter tabs so all five fit from 360 px; the scroller is only a fallback below that
+    <nav aria-label="Sections" className="-mb-px flex overflow-x-auto sm:gap-1">
       {TABS.map((t) => {
         const active = t.href === "/" ? path === "/" : path.startsWith(t.href);
         return (
@@ -23,7 +24,7 @@ export function NavTabs() {
             key={t.href}
             href={t.href}
             aria-current={active ? "page" : undefined}
-            className={`inline-flex min-h-11 shrink-0 items-center border-b-2 px-3 text-sm transition-colors duration-150 ${
+            className={`inline-flex min-h-11 shrink-0 items-center border-b-2 px-2 text-[0.8125rem] transition-colors duration-150 sm:px-3 sm:text-sm ${
               active ? "border-signal text-text" : "border-transparent text-muted hover:text-text"
             }`}
           >
