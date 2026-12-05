@@ -116,6 +116,9 @@ services:
     build:
       context: .
       dockerfile: landing/Dockerfile
+      args:
+        SITE_URL: ${SITE_URL:-}
+        NEXT_PUBLIC_APP_URL: ${LANDING_APP_URL:-}
     image: equitymesh-landing:latest
     restart: unless-stopped
     logging:

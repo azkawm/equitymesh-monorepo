@@ -4,6 +4,8 @@
 // first: a, an, the, and, or, for, to, of, on, in, at, by, as); body copy stays
 // in sentence case.
 
+import { resolveAppUrl } from "./app-url";
+
 const REPO = "https://github.com/azkawm/equitymesh-monorepo";
 
 export const links = {
@@ -14,8 +16,8 @@ export const links = {
   failedLegPolicy: `${REPO}/blob/main/docs/BOT_SPEC.md#3-execution-and-failed-leg-policy`,
   botReadme: `${REPO}/blob/main/bot/README.md`,
   contracts: `${REPO}/tree/main/contracts`,
-  // TODO: point at the app once it ships. Until then every "Launch App" renders as "Coming soon".
-  app: null as string | null,
+  // the operator dashboard, from NEXT_PUBLIC_APP_URL at build time; null renders "Coming soon"
+  app: resolveAppUrl(),
 };
 
 export const meta = {
