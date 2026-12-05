@@ -63,12 +63,21 @@ export class ChainNoise {
     }
   }
 
-  /** The stock's pool mid price here (quote per stock, 8 decimals), or null when it is not deployed on this chain. */
-  async midPriceE8(ticker: string): Promise<bigint | null> {
+  /**
+   * The stock's pool mid price here (quote per stock, 8 decimals), or null when it is not deployed on this
+   * chain. `blockNumber` pins the read (load-balanced RPCs can otherwise answer from a node a block behind).
+   */
+  async midPriceE8(ticker: string, blockNumber?: bigint): Promise<bigint | null> {
     const pool = this.chain.pools.find((p) => p.ticker === ticker);
     if (!pool) return null;
     const d = pool.deployment;
-    const [sqrtPriceX96] = await this.publicClient.readContract({ address: d.stateView, abi: stateViewAbi, functionName: "getSlot0", args: [d.poolId] });
+    const [sqrtPriceX96] = await this.publicClient.readContract({
+      address: d.stateView,
+      abi: stateViewAbi,
+      functionName: "getSlot0",
+      args: [d.poolId],
+      ...(blockNumber === undefined ? {} : { blockNumber }),
+    });
     return priceE8FromSqrtPriceX96(sqrtPriceX96, d.stockIsCurrency0);
   }
 
@@ -163,8 +172,9 @@ export class ChainNoise {
     this.pending = null;
     if (receipt.status !== "success") return this.skip(`${head} | tx ${hash} REVERTED`);
 
-    const afterE8 = (await this.midPriceE8(pool.ticker)) ?? 0n;
-    this.log(`${head} | pool now ${units(afterE8, 8, 2)} | tx ${hash}`);
+    // the price right after OUR swap (its block), best effort: the push is done even if this read fails
+    const afterE8 = await this.midPriceE8(pool.ticker, receipt.blockNumber).catch(() => null);
+    this.log(`${head} | pool now ${afterE8 === null ? "?" : units(afterE8, 8, 2)} | tx ${hash}`);
     return { kind: "sent", ticker: pool.ticker };
   }
 }

@@ -97,9 +97,10 @@ docker compose up -d --build           # the whole backend locally
 - **Unichain RPC:** the configured provider rejects transactions ("Request exceeds defined
   limit"); use `https://sepolia.unichain.org`. That public RPC sometimes answers "Requested resource
   not found"; the bot skips that cycle, which is harmless.
-- **Sepolia RPC:** Infura rate-limits bursts (429); the indexer uses
-  `https://ethereum-sepolia-rpc.publicnode.com`. Sepolia `forge script` broadcasts need
-  `--slow --skip-simulation`.
+- **Sepolia RPC:** Infura (in `contracts/.env`) rate-limits bursts and runs out of its daily quota
+  (429), which once left the feed stuck on Sepolia for hours. On the server every service uses
+  `https://ethereum-sepolia-rpc.publicnode.com` instead (`docker-compose.yml`). Sepolia `forge script`
+  broadcasts need `--slow --skip-simulation`.
 - **Stuck feed push:** if an RPC fails mid-send, the feed marks the push `UNKNOWN` and stops
   updating that chain. Fix: see "Troubleshooting" in [deploy/README.md](deploy/README.md) (check
   the nonce first, then mark the row `FAILED`).

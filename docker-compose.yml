@@ -46,9 +46,12 @@ x-ops-env: &ops-env
   - path: ops.env
     required: false
 
-x-public-unichain: &public-unichain
-  # the RPC configured in contracts/.env (thyme.sh) rejects sends: "Request exceeds defined limit"
+x-public-rpcs: &public-rpcs
+  # the Unichain RPC configured in contracts/.env (thyme.sh) rejects sends: "Request exceeds defined limit"
   UNICHAIN_SEPOLIA_RPC_URL: https://sepolia.unichain.org
+  # the Sepolia RPC in contracts/.env (Infura) runs out of its daily quota (429): a failed send leaves the
+  # feed stuck on that chain, and the bot cannot see the Sepolia pools
+  SEPOLIA_RPC_URL: https://ethereum-sepolia-rpc.publicnode.com
 
 services:
   feed:
@@ -57,7 +60,7 @@ services:
     working_dir: /srv/app/feed
     command: ["tsx", "src/cli.ts", "start"]
     environment:
-      <<: *public-unichain
+      <<: *public-rpcs
       HOST: 0.0.0.0
       PORT: "3000"
     volumes:
@@ -81,7 +84,7 @@ services:
     command: ["tsx", "src/cli/run.ts", "--live"]
     env_file: *ops-env
     environment:
-      <<: *public-unichain
+      <<: *public-rpcs
       PRICE_API_BASE_URL: http://feed:3000
       MARKET_HOURS: "off"
     volumes:
@@ -101,8 +104,7 @@ services:
     command: ["tsx", "src/cli/noise.ts"]
     env_file: *ops-env
     environment:
-      <<: *public-unichain
-      SEPOLIA_RPC_URL: https://ethereum-sepolia-rpc.publicnode.com # keeps the Infura quota for the bot and the feed
+      <<: *public-rpcs
       PRICE_API_BASE_URL: http://feed:3000
     volumes:
       - ./contracts/.env:/srv/app/contracts/.env:ro
