@@ -6,9 +6,9 @@ import { PriceLadder } from "@/components/charts/price-ladder";
 import { OutcomeBadge } from "@/components/ui/outcome-badge";
 import { PageHeader, Panel } from "@/components/ui/page-header";
 import { StatusIndicator } from "@/components/ui/status-indicator";
-import { getCycle } from "@/lib/data";
-import { chainName, deployments } from "@/lib/deployments";
+import { api } from "@/lib/api/client";
 import { bps, dateTimeUtc, ms, priceE8, quote, units } from "@/lib/format";
+import { chainName, txUrl } from "@/lib/server/chains";
 import type { Costs } from "@/lib/types/cycle-record";
 
 type Params = Promise<{ cycleId: string }>;
@@ -34,13 +34,12 @@ const COST_ROWS: { key: keyof Costs; label: string; sign?: -1; shown?: number }[
 
 export default async function CycleDetailPage({ params }: { params: Params }) {
   const { cycleId } = await params;
-  const c = await getCycle(cycleId);
+  const c = await api.cycle(cycleId);
   if (!c) notFound();
 
   const { quoteDecimals: qd, quoteSymbol: qs } = c.assets;
   const fmtQ = (raw: string | null, signed = false) => quote(raw, qd, qs, { signed });
   const traded = c.ticker;
-  const explorer = (chainId: number) => deployments.find((d) => d.chainId === chainId)?.explorer;
 
   return (
     <div className="space-y-8">
@@ -125,6 +124,7 @@ export default async function CycleDetailPage({ params }: { params: Params }) {
           </div>
           <p className="border-t border-border px-4 py-3 font-mono text-xs text-muted">
             Reference {priceE8(c.market.oracle?.stockPriceE8 ?? null)} {qs} · source {c.market.oracle?.source ?? "n/a"}
+            {c.market.oracle?.provider ? ` (${c.market.oracle.provider})` : ""} · age {c.market.oracle?.ageSec ?? "n/a"}s
           </p>
         </Panel>
       ) : null}
@@ -207,7 +207,7 @@ export default async function CycleDetailPage({ params }: { params: Params }) {
               const inDec = stockLeg ? 18 : qd;
               const outDec = stockLeg ? qd : 18;
               const status = l.status === "CONFIRMED" ? "pass" : l.status === "NOT_SENT" ? "pending" : "rejected";
-              const base = explorer(l.chainId);
+              const link = txUrl(l.chainId, l.txHash);
               return (
                 <li key={`${l.side}-${l.attempt}`} className="grid gap-3 px-5 py-4 text-sm sm:grid-cols-[10rem_1fr_auto]">
                   <div>
@@ -223,12 +223,14 @@ export default async function CycleDetailPage({ params }: { params: Params }) {
                     </p>
                     {l.revertReason ? <p className="mt-1 text-danger">revert: {l.revertReason}</p> : null}
                     <p className="mt-1">
-                      {l.txHash && base ? (
-                        <a href={`${base}/tx/${l.txHash}`} className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline">
+                      {link ? (
+                        <a href={link} className="inline-flex min-h-9 items-center gap-1 text-primary underline-offset-4 hover:underline">
                           View transaction <ArrowUpRight aria-hidden="true" size={12} />
                         </a>
+                      ) : l.status === "NOT_SENT" ? (
+                        "Not sent: dry run simulated this leg"
                       ) : (
-                        "No transaction: mock record"
+                        "No transaction hash recorded"
                       )}
                     </p>
                   </div>

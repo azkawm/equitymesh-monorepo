@@ -26,6 +26,8 @@ export type OracleReading = {
   updatedAt: string | null;
   ageSec: number;
   source: "api" | "onchain";
+  /** which price API answered, e.g. "twelve_data" or "simulation" */
+  provider?: string | null;
 };
 
 export type Venue = {

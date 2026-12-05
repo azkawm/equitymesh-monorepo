@@ -1,224 +1,263 @@
 import { ArrowUpRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { GapLegend, GapPanel } from "@/components/charts/gap-chart";
+import { GapChart, GapLegend, type GapEvent, type GapMarker } from "@/components/charts/gap-chart";
+import { PriceChart } from "@/components/charts/price-chart";
 import { PageHeader, Panel } from "@/components/ui/page-header";
-import { gapHistory, latestMarkets } from "@/lib/data";
-import { addressUrl, deployments, tickers } from "@/lib/deployments";
-import { bps, priceE8, shortHex } from "@/lib/format";
+import { SectionError } from "@/components/ui/section-error";
+import { StatusIndicator } from "@/components/ui/status-indicator";
+import { WindowPicker } from "@/components/ui/window-picker";
+import { api, isWindow, settle } from "@/lib/api/client";
+import type { Window } from "@/lib/api/types";
+import { ago, ageSec, bps, priceE8, shortHex, STOCK_DECIMALS, timeUtc, units, usdt } from "@/lib/format";
+import { chainName } from "@/lib/server/chains";
 
 export const metadata: Metadata = { title: "Markets" };
 
-// Stock × chain grid: the operator scans a row to see where a stock trades rich or
-// cheap against its reference. The richest and cheapest live venue are marked.
-// Round-trip LP fee: 0.30% on each pool (lpFee 3000 in every deployment file). The
-// first live trade closed its gap to exactly this level (docs/ARCHITECTURE.md §3.5).
-const FEE_FLOOR_BPS = (deployments[0].lpFee / 10_000) * 2 * 100;
+type Search = Promise<Record<string, string | string[] | undefined>>;
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || undefined;
+const TRADE_EVENTS: GapEvent[] = ["EXECUTED", "SIMULATED", "PARTIAL"];
 
-const hhmm = (t: number) => new Date(t).toISOString().slice(11, 16);
+// One stock at a time: where it trades on each chain now (/api/markets), how the cross-chain
+// gap moved (/api/prices/gap) against the fee line, the pool prices against the reference
+// (/api/prices/pools + /reference), and who swapped (/api/swaps).
+export default async function MarketsPage({ searchParams }: { searchParams: Search }) {
+  const sp = await searchParams;
+  const [status, markets] = await Promise.all([settle(api.status()), settle(api.markets())]);
+  const tickers = markets.ok ? markets.data.map((m) => m.ticker) : status.ok ? status.data.stocks.map((s) => s.ticker) : [];
+  const ticker = tickers.includes(one(sp.ticker) ?? "") ? one(sp.ticker)! : (tickers[0] ?? null);
+  const w: Window = isWindow(one(sp.window)) ? (one(sp.window) as Window) : "24h";
+  const href = (t: string, win: Window) => `/markets?ticker=${t}${win === "24h" ? "" : `&window=${win}`}`;
 
-export default async function MarketsPage() {
-  const [markets, history] = await Promise.all([latestMarkets(), gapHistory()]);
-  const quoteSymbol = deployments[0].quoteSymbol;
-  const times = history.flatMap((s) => s.points.map((p) => p.t));
-  const span: [number, number] | null = times.length ? [Math.min(...times), Math.max(...times)] : null;
-  const events = history
-    .flatMap((s) => s.points.filter((p) => p.event).map((p) => ({ ...p, ticker: s.ticker })))
-    .sort((a, b) => a.t - b.t);
+  if (!ticker) {
+    return (
+      <div className="space-y-8">
+        <PageHeader title="Markets" />
+        <Panel title="Markets">
+          {!markets.ok ? <SectionError what="markets" error={markets.error} /> : <p className="px-5 py-6 text-sm text-muted">No market data yet: the bot writes it with its first cycle.</p>}
+        </Panel>
+      </div>
+    );
+  }
+
+  const [gap, pools, trades, rejected, swaps] = await Promise.all([
+    settle(api.gap(ticker, w)),
+    settle(api.pools(ticker, w)),
+    settle(api.trades({ ticker, limit: 100 })),
+    settle(api.cycles({ ticker, outcome: "REJECTED", limit: 100 })),
+    settle(api.swaps({ ticker, limit: 15 })),
+  ]);
+  const domain: [number, number] | null = gap.ok ? [Date.parse(gap.data.from), Date.parse(gap.data.to)] : pools.ok ? [Date.parse(pools.data.from), Date.parse(pools.data.to)] : null;
+  const reference = domain ? await settle(api.reference({ ticker, from: new Date(domain[0]).toISOString(), to: new Date(domain[1]).toISOString(), limit: 500 })) : null;
+
+  const market = markets.ok ? markets.data.find((m) => m.ticker === ticker) : undefined;
+  const view = market?.view;
+  // round trip = the LP fee on both pools (lpFee 3000 = 0.30%)
+  const lpFee = view?.venues[0]?.lpFee ?? 3000;
+  const floorBps = (lpFee / 10_000) * 2 * 100;
+
+  const inDomain = (t: number) => domain !== null && t >= domain[0] && t <= domain[1];
+  const markers: GapMarker[] = [
+    ...(trades.ok ? trades.data.items : [])
+      .filter((t) => TRADE_EVENTS.includes(t.outcome as GapEvent) && t.gapBps !== null)
+      .map((t) => ({ t: Date.parse(t.startedAt), gapBps: t.gapBps!, event: t.outcome as GapEvent, cycleId: t.cycleId })),
+    ...(rejected.ok ? rejected.data.items : [])
+      .filter((c) => c.gapBps !== null)
+      .map((c) => ({ t: Date.parse(c.startedAt), gapBps: c.gapBps!, event: "REJECTED" as const, cycleId: c.cycleId })),
+  ].filter((m) => inDomain(m.t));
 
   return (
     <div className="space-y-8">
-      <PageHeader title="Markets">
-        <p>
-          Latest snapshot per stock across the three testnets. Prices are {quoteSymbol} per stock token; the gap is between the richest and
-          cheapest live venue.
-        </p>
+      <PageHeader title="Markets" aside={<WindowPicker value={w} href={(win) => href(ticker, win)} />}>
+        <p>One stock across its venues: price now, how far the pools drifted apart over time, and who traded them.</p>
       </PageHeader>
 
-      <Panel
-        title="Gap Over Time"
-        meta={<span className="font-mono text-xs text-muted tabular">{span ? `${hhmm(span[0])} to ${hhmm(span[1])} UTC · one point per cycle` : "no cycles"}</span>}
-      >
-        {!span ? (
-          <p className="px-5 py-8 text-sm text-muted">No cycles yet. Each cycle adds one point per stock.</p>
-        ) : (
-          <div className="space-y-6 p-5">
-            <GapLegend floorBps={FEE_FLOOR_BPS} />
-            <div className="grid gap-x-8 gap-y-8 md:grid-cols-2">
-              {history.map((s) => (
-                <GapPanel key={s.ticker} series={s} floorBps={FEE_FLOOR_BPS} domain={span} />
-              ))}
-            </div>
-            <p className="text-xs text-muted">
-              Shared scale, capped at 2.5%: a higher gap pins to the top edge with its value printed. A break in a line is a cycle where the price API
-              failed. Select a marker to open its cycle.
-            </p>
+      <nav aria-label="Stock" className="flex flex-wrap gap-2">
+        {(markets.ok ? markets.data : []).map((m) => (
+          <Link
+            key={m.ticker}
+            href={href(m.ticker, w)}
+            aria-current={m.ticker === ticker ? "page" : undefined}
+            className={`press inline-flex min-h-11 items-center gap-3 rounded-[4px] border px-4 ${
+              m.ticker === ticker ? "border-signal bg-surface-raised" : "border-border-strong hover:border-text"
+            }`}
+          >
+            <span className="font-mono text-sm font-medium text-text">{m.ticker}</span>
+            <span className="font-mono text-xs text-muted tabular">gap {bps(m.view.gapBps)}</span>
+            {m.view.priceError ? <span className="font-mono text-xs text-warning">no price</span> : null}
+          </Link>
+        ))}
+      </nav>
 
-            {/* table view: every number the chart encodes, without hover */}
-            <details className="group rounded-[4px] border border-border">
-              <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm text-primary marker:content-none">
-                <span className="mr-2 inline-block transition-transform group-open:rotate-90" aria-hidden="true">
-                  ›
-                </span>
-                Show as a Table
-              </summary>
-              <div className="overflow-x-auto border-t border-border">
-                <table className="w-full min-w-[34rem] text-left text-sm">
-                  <caption className="sr-only">Gap summary per stock</caption>
-                  <thead>
-                    <tr className="border-b border-border font-mono text-xs text-muted">
-                      <th scope="col" className="px-4 py-2.5 font-normal">Stock</th>
-                      <th scope="col" className="px-4 py-2.5 text-right font-normal">Latest</th>
-                      <th scope="col" className="px-4 py-2.5 text-right font-normal">Median</th>
-                      <th scope="col" className="px-4 py-2.5 text-right font-normal">Max</th>
-                      <th scope="col" className="px-4 py-2.5 text-right font-normal">At or Above Fees</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {history.map((s) => {
-                      const g = s.points.flatMap((p) => (p.gapBps === null ? [] : [p.gapBps]));
-                      const sorted = [...g].sort((a, b) => a - b);
-                      return (
-                        <tr key={s.ticker} className="border-b border-border last:border-b-0">
-                          <th scope="row" className="px-4 py-2.5 font-mono font-normal">{s.ticker}</th>
-                          <td className="px-4 py-2.5 text-right font-mono tabular">{bps(g.at(-1) ?? null)}</td>
-                          <td className="px-4 py-2.5 text-right font-mono tabular">{bps(sorted[Math.floor(sorted.length / 2)] ?? null)}</td>
-                          <td className="px-4 py-2.5 text-right font-mono tabular">{bps(sorted.at(-1) ?? null)}</td>
-                          <td className="px-4 py-2.5 text-right font-mono tabular">
-                            {g.filter((v) => v >= FEE_FLOOR_BPS).length} of {g.length}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-                <table className="w-full min-w-[34rem] border-t border-border text-left text-sm">
-                  <caption className="sr-only">Cycles that acted on a stock</caption>
-                  <thead>
-                    <tr className="border-b border-border font-mono text-xs text-muted">
-                      <th scope="col" className="px-4 py-2.5 font-normal">Time</th>
-                      <th scope="col" className="px-4 py-2.5 font-normal">Stock</th>
-                      <th scope="col" className="px-4 py-2.5 font-normal">Event</th>
-                      <th scope="col" className="px-4 py-2.5 text-right font-normal">Gap</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {events.map((e) => (
-                      <tr key={e.cycleId} className="border-b border-border last:border-b-0">
-                        <td className="px-4 py-2.5 font-mono text-xs tabular">
-                          <Link href={`/cycles/${e.cycleId}`} className="-my-2.5 inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline">
-                            {new Date(e.t).toISOString().slice(11, 19)} UTC
-                          </Link>
-                        </td>
-                        <td className="px-4 py-2.5 font-mono">{e.ticker}</td>
-                        <td className="px-4 py-2.5">
-                          {{ EXECUTED: "Executed", SIMULATED: "Simulated (dry run)", REJECTED: "Rejected", PARTIAL: "Partial" }[e.event!]}
-                        </td>
-                        <td className="px-4 py-2.5 text-right font-mono tabular">{bps(e.gapBps)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+      <Panel
+        title={`Venues · ${ticker}`}
+        meta={view ? <span className="font-mono text-xs text-muted">as of {timeUtc(view.takenAt)} · {ago(ageSec(view.takenAt))}</span> : null}
+      >
+        {!markets.ok ? (
+          <SectionError what="venues" error={markets.error} />
+        ) : !view ? (
+          <p className="px-5 py-6 text-sm text-muted">No snapshot for {ticker} yet.</p>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2 border-b border-border px-5 py-4">
+              <div>
+                <p className="font-mono text-xs text-muted">Reference</p>
+                <p className="mt-1 font-mono text-2xl tabular">{priceE8(view.reference?.stockPriceE8 ?? null)}</p>
               </div>
-            </details>
+              <p className="font-mono text-xs text-muted">
+                {view.reference ? `${view.reference.source}${view.reference.provider ? ` · ${view.reference.provider}` : ""} · age ${view.reference.ageSec}s` : "no reference"}
+                {view.reference?.provider === "simulation" ? <span className="ml-2 text-warning">simulated, not market data</span> : null}
+              </p>
+              <div className="ml-auto text-right">
+                <p className="font-mono text-xs text-muted">Gap</p>
+                <p className="mt-1 font-mono text-2xl tabular">{bps(view.gapBps)}</p>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[46rem] text-left text-sm">
+                <caption className="sr-only">{ticker} on each venue</caption>
+                <thead>
+                  <tr className="border-b border-border font-mono text-xs text-muted">
+                    <th scope="col" className="px-4 py-2.5 font-normal">Venue</th>
+                    <th scope="col" className="px-4 py-2.5 text-right font-normal">Mid (mUSDT)</th>
+                    <th scope="col" className="px-4 py-2.5 text-right font-normal">vs Reference</th>
+                    <th scope="col" className="px-4 py-2.5 font-normal">Hook</th>
+                    <th scope="col" className="px-4 py-2.5 text-right font-normal">LP Fee</th>
+                    <th scope="col" className="px-4 py-2.5 text-right font-normal">Bot Holds</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {view.venues.map((v) => (
+                    <tr key={v.chainId} className="border-b border-border last:border-b-0">
+                      <th scope="row" className="px-4 py-3 font-normal">
+                        {v.name}
+                        {view.cheapestChainId === v.chainId && view.gapBps ? <span className="ml-2 font-mono text-xs text-primary">cheapest</span> : null}
+                        {view.richestChainId === v.chainId && view.gapBps ? <span className="ml-2 font-mono text-xs text-signal">richest</span> : null}
+                        <span className="block font-mono text-xs text-muted">block {v.blockNumber.toLocaleString("en-US")}</span>
+                      </th>
+                      <td className="px-4 py-3 text-right font-mono tabular">{priceE8(v.midPriceE8)}</td>
+                      <td className="px-4 py-3 text-right font-mono tabular">{bps(v.deviationBps)}</td>
+                      <td className="px-4 py-3">{v.paused ? <StatusIndicator status="warning" label="Paused" /> : <StatusIndicator status="pass" label="Live" />}</td>
+                      <td className="px-4 py-3 text-right font-mono tabular">{(v.lpFee / 10_000).toFixed(2)}%</td>
+                      <td className="px-4 py-3 text-right font-mono text-xs tabular">
+                        {units(v.bot.stock, STOCK_DECIMALS, 2)} {ticker}
+                        <span className="block text-muted">{usdt(v.bot.quote)}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {view.errors.length > 0 ? (
+              <ul className="border-t border-border px-5 py-3 text-sm text-warning">
+                {view.errors.map((e, i) => (
+                  <li key={i}>
+                    {e.name}: {e.message}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </>
+        )}
+      </Panel>
+
+      <Panel title="Gap Over Time" meta={gap.ok ? <span className="font-mono text-xs text-muted">{gap.data.items.length} × {gap.data.interval} samples</span> : null}>
+        {!gap.ok || !domain ? (
+          <SectionError what="the gap series" error={gap.ok ? "no time range" : gap.error} />
+        ) : gap.data.items.length === 0 ? (
+          <p className="px-5 py-6 text-sm text-muted">No pool prices in this window yet. The gap needs the indexer and at least two chains with a price.</p>
+        ) : (
+          <div className="space-y-4 p-5">
+            <GapLegend floorBps={floorBps} />
+            <GapChart
+              label={`${ticker} cross-chain gap over ${w}`}
+              floorBps={floorBps}
+              domain={domain}
+              markers={markers}
+              points={gap.data.items.map((s) => ({
+                t: Date.parse(s.t),
+                gapBps: s.gapBps,
+                note: s.gapBps === 0 ? "All pools level" : `${chainName(s.cheapestChainId)} cheapest, ${chainName(s.richestChainId)} richest`,
+              }))}
+            />
+            <p className="text-xs text-muted">
+              Sampled from every indexed pool, including chains the bot is not trading. Markers are the bot&apos;s cycles for {ticker} and sit at the gap the bot saw;
+              select one to open it.
+            </p>
           </div>
         )}
       </Panel>
 
-      <Panel title="Prices by Venue" meta={<span className="font-mono text-xs text-muted">{markets.length} of {tickers.length} stocks seen</span>}>
-        {markets.length === 0 ? (
-          <p className="px-5 py-8 text-sm text-muted">No market snapshot yet. The first cycle writes one.</p>
+      <Panel title="Pool Price by Chain" meta={pools.ok ? <span className="font-mono text-xs text-muted">mUSDT · {pools.data.interval} closes</span> : null}>
+        {!pools.ok || !domain ? (
+          <SectionError what="pool prices" error={pools.ok ? "no time range" : pools.error} />
+        ) : pools.data.chains.length === 0 ? (
+          <p className="px-5 py-6 text-sm text-muted">No indexed pool prices for {ticker} yet.</p>
+        ) : (
+          <div className="p-5">
+            <PriceChart
+              label={`${ticker} pool price per chain over ${w}`}
+              domain={domain}
+              series={pools.data.chains.map((c) => ({ chainId: c.chainId, name: c.name, points: c.candles.map((k) => ({ t: Date.parse(k.t), price: Number(k.close) / 1e8 })) }))}
+              reference={reference?.ok ? reference.data.items.map((r) => ({ t: Date.parse(r.observedAt), price: Number(r.priceE8) / 1e8 })) : []}
+            />
+            {reference && !reference.ok ? <p className="mt-2 text-xs text-warning">Reference price unavailable: {reference.error}</p> : null}
+          </div>
+        )}
+      </Panel>
+
+      <Panel title="Recent Swaps" meta={<span className="font-mono text-xs text-muted">bot, noise trader and anyone else</span>}>
+        {!swaps.ok ? (
+          <SectionError what="swaps" error={swaps.error} />
+        ) : swaps.data.items.length === 0 ? (
+          <p className="px-5 py-6 text-sm text-muted">No swaps on the {ticker} pools yet.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[52rem] text-left text-sm">
-              <caption className="sr-only">Mid price and deviation from reference for each stock on each chain</caption>
+            <table className="w-full min-w-[44rem] text-left text-sm">
+              <caption className="sr-only">Latest swaps on the {ticker} pools</caption>
               <thead>
                 <tr className="border-b border-border font-mono text-xs text-muted">
-                  <th scope="col" className="px-4 py-2.5 font-normal">Stock</th>
-                  <th scope="col" className="px-4 py-2.5 text-right font-normal">Reference</th>
-                  {deployments.map((d) => (
-                    <th key={d.chainId} scope="col" className="px-4 py-2.5 text-right font-normal">
-                      {d.chainName}
-                    </th>
-                  ))}
-                  <th scope="col" className="px-4 py-2.5 text-right font-normal">Gap</th>
+                  <th scope="col" className="px-4 py-2.5 font-normal">Time</th>
+                  <th scope="col" className="px-4 py-2.5 font-normal">Chain</th>
+                  <th scope="col" className="px-4 py-2.5 font-normal">Trader</th>
+                  <th scope="col" className="px-4 py-2.5 font-normal">Side</th>
+                  <th scope="col" className="px-4 py-2.5 text-right font-normal">Amount</th>
+                  <th scope="col" className="px-4 py-2.5 text-right font-normal">Price</th>
+                  <th scope="col" className="px-4 py-2.5 text-right font-normal">Tx</th>
                 </tr>
               </thead>
               <tbody>
-                {markets.map((m) => {
-                  const live = m.venues.filter((v) => !v.hook.paused);
-                  const prices = live.map((v) => BigInt(v.midPriceE8));
-                  const hi = prices.length ? prices.reduce((a, b) => (b > a ? b : a)) : null;
-                  const lo = prices.length ? prices.reduce((a, b) => (b < a ? b : a)) : null;
-                  return (
-                    <tr key={m.ticker} className="border-b border-border last:border-b-0">
-                      <th scope="row" className="px-4 py-3 font-mono font-medium">
-                        {m.ticker}
-                        {m.oracle && m.oracle.ageSec > 600 ? <span className="ml-2 text-xs font-normal text-warning">stale ref</span> : null}
-                      </th>
-                      <td className="px-4 py-3 text-right font-mono tabular text-muted">{priceE8(m.oracle?.stockPriceE8 ?? null)}</td>
-                      {deployments.map((d) => {
-                        const v = m.venues.find((x) => x.chainId === d.chainId);
-                        if (!v) return <td key={d.chainId} className="px-4 py-3 text-right text-muted">n/a</td>;
-                        const p = BigInt(v.midPriceE8);
-                        const mark = v.hook.paused ? null : p === hi ? "rich" : p === lo ? "cheap" : null;
-                        return (
-                          <td key={d.chainId} className="px-4 py-3 text-right font-mono tabular">
-                            <span className="text-text">{priceE8(v.midPriceE8)}</span>
-                            <span className="block text-xs text-muted">
-                              {bps(v.deviationBps)}
-                              {mark ? <span className={mark === "rich" ? "ml-1.5 text-signal" : "ml-1.5 text-primary"}>{mark}</span> : null}
-                              {v.hook.paused ? <span className="ml-1.5 text-warning">paused</span> : null}
-                            </span>
-                          </td>
-                        );
-                      })}
-                      <td className="px-4 py-3 text-right font-mono tabular">{bps(m.gapBps)}</td>
-                    </tr>
-                  );
-                })}
+                {swaps.data.items.map((s) => (
+                  <tr key={`${s.chainId}-${s.txHash}-${s.logIndex}`} className="border-b border-border last:border-b-0">
+                    <td className="whitespace-nowrap px-4 py-2.5 font-mono text-xs tabular">
+                      {s.time.slice(5, 10)} {timeUtc(s.time)}
+                    </td>
+                    <td className="px-4 py-2.5">{s.chainName}</td>
+                    <td className="px-4 py-2.5 font-mono text-xs">{s.traderLabel === "bot" ? <span className="text-signal">bot</span> : s.traderLabel === "noise" ? "noise trader" : "other"}</td>
+                    <td className="px-4 py-2.5 font-mono text-xs">{s.side === "BUY" ? "buy" : "sell"}</td>
+                    <td className="px-4 py-2.5 text-right font-mono text-xs tabular">
+                      {units(s.stockAmount, STOCK_DECIMALS, 4)} {ticker}
+                      <span className="block text-muted">{usdt(s.quoteAmount)}</span>
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-mono tabular">{priceE8(s.priceE8)}</td>
+                    <td className="px-4 py-2.5 text-right font-mono text-xs">
+                      {s.explorerUrl ? (
+                        <a href={s.explorerUrl} title={s.txHash} className="relative inline-flex min-h-9 items-center gap-1 text-primary underline-offset-4 hover:underline">
+                          {shortHex(s.txHash)}
+                          <ArrowUpRight aria-hidden="true" size={12} />
+                          <span className="sr-only"> (opens block explorer)</span>
+                        </a>
+                      ) : (
+                        shortHex(s.txHash)
+                      )}
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
         )}
       </Panel>
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        {deployments.map((d) => (
-          <Panel key={d.chainId} title={d.chainName} meta={<span className="font-mono text-xs text-muted">chain {d.chainId}</span>}>
-            <dl className="divide-y divide-border px-5 text-sm">
-              {[
-                { k: "Hook", v: d.hook },
-                { k: "Router", v: d.router },
-                { k: "Pool Manager", v: d.poolManager },
-                { k: `${d.quoteSymbol}`, v: d.quoteToken },
-              ].map((row) => {
-                const href = addressUrl(d.chainId, row.v);
-                return (
-                  <div key={row.k} className="flex items-center justify-between gap-3 py-2">
-                    <dt className="text-muted">{row.k}</dt>
-                    <dd className="font-mono text-xs">
-                      {href ? (
-                        <a href={href} className="inline-flex min-h-9 items-center gap-1 text-primary underline-offset-4 hover:underline" title={row.v}>
-                          {shortHex(row.v)}
-                          <ArrowUpRight aria-hidden="true" size={12} />
-                        </a>
-                      ) : (
-                        shortHex(row.v)
-                      )}
-                    </dd>
-                  </div>
-                );
-              })}
-              <div className="flex items-center justify-between gap-3 py-2">
-                <dt className="text-muted">LP Fee</dt>
-                <dd className="font-mono text-xs">{(d.lpFee / 10_000).toFixed(2)}%</dd>
-              </div>
-            </dl>
-            <p className="border-t border-border px-5 py-3 font-mono text-xs text-muted">Source: contracts/deployments/{d.chainId}.json</p>
-          </Panel>
-        ))}
-      </div>
     </div>
   );
 }

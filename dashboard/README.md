@@ -1,47 +1,53 @@
 # dashboard/
 
-Operator web app for EquityMesh. **UI scaffold on mock data**: not connected to the bot yet. Next.js 16 (App Router), TypeScript, Tailwind CSS 4, same visual system as `landing/`.
+Operator web app for EquityMesh **and** the read-only JSON API it reads (`app/api/*`, see [docs/API.md](../docs/API.md)). Next.js 16 (App Router), TypeScript, Tailwind CSS 4, same visual system as `landing/`.
 
 ```shell
 npm install                 # from the repo root (npm workspaces)
 npm run dashboard:dev       # http://localhost:3001
-npm run test -w dashboard   # formatting, fixtures, derived metrics
+npm run test -w dashboard   # API routes against a seeded database, UI helpers
 npm run lint -w dashboard
 npm run typecheck -w dashboard
 ```
 
+### Developing without a local database
+
+The UI reads everything over HTTP from the API. With no `data/equitymesh.db` on your machine, point it at a running deployment in `dashboard/.env.local`:
+
+```shell
+EQUITYMESH_API_URL=https://api-equitymesh.projectdeadwood.my.id
+```
+
+Server components then fetch from there, and `next.config.ts` proxies the browser's `/api/*` (including the live `/api/events` stream) to the same host. Unset, the app reads its own API (production).
+
 ## Screens
 
-| Route | Answers |
-|---|---|
-| `/` Overview | Does anything need me now (open breaker, one-sided position)? Then the `docs/BOT_SPEC.md` §2.4 metrics and the latest cycles. |
-| `/cycles` | Every cycle, filterable by outcome, stock and mode (GET form, so filtered views have URLs). |
-| `/cycles/[cycleId]` | One cycle in decision order: market, proposal, risk checks, costs (estimated vs actual), legs, inventory, timings. |
-| `/markets` | Gap over time per stock (small multiples, 0.60% round-trip LP fee line, markers for executed / dry-run / rejected / partial cycles), then a stock × chain price grid and each chain's contracts. |
-| `/issuer` | Registered assets per chain, the bot's default policy (read-only), and a registration form that is visibly disabled. |
+| Route | Answers | Reads |
+|---|---|---|
+| `/` Overview | Does anything need me now (bot stalled, breaker open, one-sided position, indexer stalled, unreadable venue)? Then what the bot did in a window (1h to all), per stock, and the latest cycles. | `health`, `status`, `indexer`, `markets`, `metrics`, `cycles` |
+| `/markets` | One stock across its venues: mid vs reference, hook state, LP fee, bot balances; gap over time against the 0.60% round-trip fee line with the bot's trades and rejections as markers; pool price per chain vs the reference; recent swaps. | `markets`, `prices/gap`, `prices/pools`, `prices/reference`, `trades`, `cycles`, `swaps` |
+| `/trades` | Every trade (live or dry run) with both legs, amounts, gas and explorer links. | `trades` |
+| `/cycles` | Every cycle, filterable by outcome, stock and mode (GET form, so filtered views have URLs), paged with `before`. | `cycles` |
+| `/cycles/[cycleId]` | One cycle in decision order: market, proposal, risk checks, costs (estimated vs actual), legs, inventory, timings. | `cycles/:id` |
+| `/inventory` | What the bot holds on each chain and what it is worth, plus how far the indexer is behind. | `inventory`, `indexer` |
 
-## Data: what is real and what is mock
+The header shows bot health, mode, market session, breaker and a "Simulated prices" badge when the reference provider is the simulator. It listens to `/api/events` and refreshes the page when a cycle lands (at most every 5 s, paused while the tab is hidden).
 
-| Data | Source |
-|---|---|
-| Chains, tickers, pool IDs, contract addresses, quote token | **Real**: `contracts/deployments/*.json`, read at build time (`lib/deployments.ts`) |
-| Default risk policy | **Real**: copied from `bot/src/config/env.ts` (`lib/policy.ts`) |
-| Cycle records (prices, balances, outcomes, times) | **Mock**: `lib/mock/fixtures.ts`, hand-built in the bot's log shape. Legs carry no transaction hash. |
+Every section loads on its own: one failing endpoint shows an error in that panel, the rest of the page still renders.
 
-Every screen shows a "Mock data" badge, and the footer says the same.
+## Code
 
-## Integrating the real log
-
-1. `lib/data/index.ts` is the only module screens read from. Replace the fixture reads with a server-side reader of `bot/logs/cycles.jsonl` (one JSON object per line), keeping the same function signatures.
-2. `lib/types/cycle-record.ts` mirrors **schemaVersion 3** from `bot/src/log/cycleRecord.ts`. `docs/BOT_SPEC.md` §2 still describes v2 (mIDR); the code is the source of truth.
-3. Switch `DATA_SOURCE` to a real label, and replace `lib/policy.ts` with the running bot's effective policy.
+- `lib/api/client.ts`: the only way screens get data (`api.*`, `settle()` for per-section errors). `lib/api/types.ts` re-uses the row types from `@equitymesh/db`.
+- `lib/attention.ts`: the Overview's "needs attention" rules, pure and unit tested.
+- `lib/types/cycle-record.ts` mirrors **schemaVersion 3** from `bot/src/log/cycleRecord.ts` (the full record behind `/api/cycles/:id`).
 
 ## Charts
 
 Hand-built SVG, no chart library (`components/charts/`).
 
-- **Gap over time** answers "did the bot act when the gap was wide?". It plots `markets[].gapBps` from every cycle. The line is neutral gray, and event markers use status colors plus a distinct shape each, so color is never the only cue. Colors were checked with the dataviz palette validator against the panel surface. Hover or the arrow keys read any cycle; markers link to their cycle; "Show as a Table" lists the summary and every event.
-- **Price ladder** (cycle detail) puts the venue prices and the reference on one axis, with the traded pair in blue. Every value is printed, and the venue table underneath is its table view.
+- **Gap over time** answers "did the bot act when the gap was wide?". The line is neutral gray; event markers use status colors plus a distinct shape each (dot, ring, cross, triangle), so color is never the only cue. Markers link to their cycle; hover or the arrow keys read the series.
+- **Pool price by chain** draws each chain's 5-minute closes in its own color (validated with the dataviz palette script against the panel surface) and the reference as a thinner stepped line, named in the legend and the tooltip.
+- **Price ladder** (cycle detail) puts the venue prices and the reference on one axis, with the traded pair in blue.
 
 ## Notes
 

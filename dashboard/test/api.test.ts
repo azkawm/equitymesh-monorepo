@@ -42,6 +42,14 @@ describe("read-only API", () => {
     expect((await body(await cycles(get("/api/cycles?outcome=WHATEVER")))).status).toBe(400);
   });
 
+  it("filters by every outcome the bot logs, incl. REJECTED / STALE / WAIT", async () => {
+    for (const outcome of ["REJECTED", "STALE", "WAIT"]) {
+      const r = await body(await cycles(get(`/api/cycles?outcome=${outcome}`)));
+      expect(r.status).toBe(200);
+      expect(r.json.items.every((c: any) => c.outcome === outcome)).toBe(true);
+    }
+  });
+
   it("returns one full cycle record, 404 for an unknown id, 400 for a malformed one", async () => {
     const ok = await body(await cycle(get(`/api/cycles/${AAPL_TRADE}`), { params: Promise.resolve({ id: AAPL_TRADE }) }));
     expect(ok.status).toBe(200);
