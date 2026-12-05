@@ -1,0 +1,155 @@
+# Deploy: backend on Docker
+
+The backend (price feed, bot, indexer, read-only API) runs as one Docker Compose project on a
+Linux server, behind the server's nginx. Public endpoint: **https://api-equitymesh.mooo.com**.
+
+```mermaid
+flowchart LR
+    NET(["internet"]) -->|"https (GET only, CORS *)"| NGINX["host nginx<br/>api-equitymesh.mooo.com"]
+    NGINX -->|"/api/v1/prices/*"| FEED
+    NGINX -->|"/api/*"| API
+    subgraph DC["docker compose: equitymesh (127.0.0.1 only)"]
+        FEED["feed :3000<br/>prices + PriceOracle pushes"]
+        BOT["bot<br/>DRY_RUN"]
+        IDX["indexer"]
+        API["api :3001<br/>dashboard app /api"]
+        DATA[("./data<br/>SQLite, feed state, bot-logs")]
+    end
+    FEED -->|"http://feed:3000"| BOT
+    BOT --> DATA
+    IDX --> DATA
+    FEED --> DATA
+    DATA --> API
+    FEED -->|"push prices (bot wallet)"| CHAINS["Base / Unichain / Sepolia"]
+    IDX -->|"read events"| CHAINS
+```
+
+| Service | Does | Port | Public |
+|---|---|---|---|
+| `feed` | Team price feed: HTTP prices + pushes to the PriceOracles | 127.0.0.1:3000 | only `/api/v1/prices/*` via nginx; the admin UI is SSH-tunnel only |
+| `bot` | Arbitrage bot, `DRY_RUN=true`, no `--live` flag: cannot send transactions | - | - |
+| `indexer` | Pool, hook, router and oracle events into SQLite | - | - |
+| `api` | Dashboard app serving the read-only API ([`docs/API.md`](../docs/API.md)) | 127.0.0.1:3001 | `/api/*` via nginx |
+
+One image (`equitymesh-backend`, built from the root [`Dockerfile`](../Dockerfile)) runs all four;
+the team feed repo is baked in at a pinned commit (`FEED_COMMIT`). Keys are never in the image:
+`contracts/.env` is mounted read-only into feed, bot and indexer only.
+
+## Server layout
+
+```
+/opt/equitymesh/app/            git clone of this repo (main)
+├── contracts/.env              keys + RPC URLs (mode 600, never committed)
+└── data/                       equitymesh.db, feed-oracle.db, feed-admin.env, bot-logs/cycles.jsonl
+```
+
+## First deploy
+
+**Only one feed may run at a time** (it pushes from the bot wallet): stop any other copy first.
+
+```bash
+# 1. laptop, repo root: keys + data (+ the bot's cycle log) in one archive (never committed), copy, delete
+mkdir -p data/bot-logs && cp bot/logs/cycles.jsonl data/bot-logs/
+tar -czf equitymesh-bundle.tgz contracts/.env data
+scp equitymesh-bundle.tgz ubuntu@43.156.213.203:/tmp/ && rm equitymesh-bundle.tgz
+
+# 2. server
+sudo mkdir -p /opt/equitymesh && sudo chown ubuntu:ubuntu /opt/equitymesh
+git clone https://github.com/azkawm/equitymesh-monorepo.git /opt/equitymesh/app
+cd /opt/equitymesh/app
+tar -xzf /tmp/equitymesh-bundle.tgz && shred -u /tmp/equitymesh-bundle.tgz
+chmod 600 contracts/.env data/feed-admin.env
+mkdir -p data/bot-logs                # the bot's cycle log (uid 1000 = node in the image)
+docker compose up -d --build          # first build: several minutes
+docker compose ps                     # feed + api "healthy"
+
+# 3. public API (host nginx + certbot)
+sudo cp deploy/nginx/api-equitymesh.mooo.com.conf /etc/nginx/sites-available/
+sudo ln -s /etc/nginx/sites-available/api-equitymesh.mooo.com.conf /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d api-equitymesh.mooo.com
+```
+
+## Operate
+
+```bash
+cd /opt/equitymesh/app
+docker compose ps                                  # status + health
+docker compose logs -f --tail 50 bot               # feed | bot | indexer | api
+git pull && docker compose up -d --build           # update to the latest main
+docker compose restart feed                        # restart one service
+docker compose down                                # stop everything (data stays in ./data)
+```
+
+Feed admin (prices, push settings), from the laptop:
+
+```powershell
+ssh -L 3000:127.0.0.1:3000 ubuntu@43.156.213.203    # then open http://localhost:3000
+```
+
+The login is `admin`; the password is in `data/feed-admin.env` on the server.
+
+## Live trade (manual, on purpose)
+
+The `bot` service never trades. One live cycle, run by hand:
+
+```bash
+docker compose run --rm -e DRY_RUN=false bot tsx src/cli/run.ts --once --live
+```
+
+## Check
+
+```bash
+curl -s https://api-equitymesh.mooo.com/api/health
+curl -s https://api-equitymesh.mooo.com/api/v1/prices/symbol/NASDAQ/NVDA
+curl -s https://api-equitymesh.mooo.com/api/prices/oracle
+```
+
+## Troubleshooting
+
+**RPCs.** Sends (bot, feed) go through the RPC URLs in `contracts/.env`; `docker-compose.yml`
+overrides two of them:
+
+- Unichain: the public `sepolia.unichain.org` for everything (the thyme.sh endpoint rejects sends
+  with "Request exceeds defined limit")
+- the indexer's Sepolia log scans: `publicnode`, so its catch-up bursts never use up the Infura quota
+  the bot and feed send through (Infura answers bursts with HTTP 429)
+
+**A chain stopped receiving prices** (feed log: `Chain <id>: submission uncertain, verify wallet
+before resolving`). The RPC failed while the feed was sending, so the feed cannot tell whether the
+transaction went out, and it blocks that chain until a person checks. To clear it:
+
+1. Check the bot wallet has no pending transaction on that chain (`latest` nonce = `pending` nonce):
+
+   ```bash
+   RPC=https://ethereum-sepolia-rpc.publicnode.com   # or https://sepolia.unichain.org / https://sepolia.base.org
+   for tag in latest pending; do curl -s $RPC -H 'content-type: application/json' \
+     -d '{"jsonrpc":"2.0","id":1,"method":"eth_getTransactionCount","params":["0xd94C52bC2aBf91984b37A00C00cB77646edc47E0","'$tag'"]}'; echo; done
+   ```
+
+2. Only if they are equal, mark the push as failed; the feed pushes again on its next cycle:
+
+   ```bash
+   docker compose exec feed node -e '
+   const db = new (require("node:sqlite").DatabaseSync)("/srv/app/data/feed-oracle.db");
+   console.log(db.prepare("UPDATE chain_updates SET status=?, error=? WHERE status=? AND tx_hash IS NULL")
+     .run("FAILED", "resolved manually: no pending tx", "UNKNOWN"))'
+   ```
+
+## Local run (Docker Desktop)
+
+Same stack on a laptop. Use a **copy** of `data/` (SQLite over Windows bind mounts is fine for a
+test, not for the real data) and stop any other feed first:
+
+```bash
+EQUITYMESH_DATA_DIR=/path/to/data-copy docker compose up -d --build
+```
+
+## Remove
+
+```bash
+docker compose down --rmi local
+sudo rm /etc/nginx/sites-enabled/api-equitymesh.mooo.com.conf /etc/nginx/sites-available/api-equitymesh.mooo.com.conf
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot delete --cert-name api-equitymesh.mooo.com
+```

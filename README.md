@@ -24,6 +24,7 @@ team's multichain price feed.
 | [`landing/`](landing/) | Public landing page with a local agent-demo simulation (`npm run landing:dev`) | Next.js 16, Tailwind CSS 4 |
 | [`docs/`](docs/) | [Architecture](docs/ARCHITECTURE.md), [bot spec](docs/BOT_SPEC.md) (log format, failed-leg policy, strategy/AI interface), [project brief](docs/PROJECT_BRIEF.md) | Markdown + Mermaid |
 | [`dashboard/`](dashboard/) | Operator web app + the read-only API (`/api/*`, [docs](docs/API.md)) over the shared database (`npm run dashboard:dev`) | Next.js 16, Tailwind CSS 4 |
+| [`deploy/`](deploy/) | Backend deployment: one Docker image ([`Dockerfile`](Dockerfile), [`docker-compose.yml`](docker-compose.yml)) for feed, bot, indexer and API; nginx site for the public API | Docker Compose, nginx |
 
 ```mermaid
 flowchart LR
@@ -68,6 +69,9 @@ npm run contracts:test:fork                   # cross-chain arbitrage scenarios 
 npm run bot:snapshot                          # read-only market snapshot of all three chains
 npm run bot:once                              # one cycle, dry run (sends nothing)
 ```
+
+**Public API:** `https://api-equitymesh.mooo.com/api/*` (read-only, [docs](docs/API.md)) and live prices at
+`https://api-equitymesh.mooo.com/api/v1/prices/symbol/NASDAQ/<TICKER>`. Deployment: [`deploy/README.md`](deploy/README.md).
 
 Sending real transactions needs both `DRY_RUN=false` and `--live`
 (`DRY_RUN=false npm run once -w bot -- --live`). The full live demo sequence (oracle refresh, price shock,
