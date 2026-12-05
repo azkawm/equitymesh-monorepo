@@ -43,8 +43,7 @@ Deployed **2026-12-04** on Base Sepolia, Unichain Sepolia and Ethereum Sepolia w
 - bot and noise trader: $100k mUSDT + $100k of each stock per chain
 
 The source of truth is [`deployments/<chainId>.json`](deployments/) (pool IDs, start blocks, decimals); the bot,
-indexer and dashboard read those files. Earlier deployments (mMTLA / mIDR, 2026-12-03; mUSD, 2026-11) are in
-[`deployments/archive/`](deployments/archive/).
+indexer and dashboard read those files.
 
 ### Shared contracts
 
@@ -154,7 +153,7 @@ contracts/
 │   ├── *.t.sol                 # unit tests (local PoolManager, no RPC)
 │   ├── fork/                   # cross-chain arbitrage cycle on Base + Unichain Sepolia forks
 │   └── utils/Fmt.sol           # log formatting
-└── deployments/<chainId>.json  # source of truth for addresses; archive/ holds old deployments
+└── deployments/<chainId>.json  # source of truth for addresses
 ```
 
 ## Setup
@@ -234,6 +233,7 @@ with `anvil_setBalance` there instead of `Disburse`.
 | Price feed PriceOracle on the same three chains | ✅ Deployed 2026-12-05 |
 | Hedera / SaucerSwap V2 venue (NVDA) | 🛠️ Code ready, deploy pending (HBAR) |
 | Deterministic arbitrage cycle (strategy, risk engine, executor) | 🧪 Proven in fork tests |
-| TypeScript bot (`../bot`) | ✅ Live: first real cross-chain trade 2026-11-30 on the previous mUSD deployment, net +20.48 mUSD ([architecture §3.5](../docs/ARCHITECTURE.md#35-first-live-trade-2026-11-30)) |
+| TypeScript bot (`../bot`) | ✅ Live trade 2026-12-04: NVDA, buy Unichain / sell Base, net +10.23 mUSDT ([record](https://api-equitymesh.projectdeadwood.my.id/api/cycles/7de7b0d7-9956-400b-b85c-d4ae57ca9f4f)) |
 | Reference price: bot reads the team price feed's HTTP API; MockOracle is only used for gas costing, scripts, fork tests and `PRICE_SOURCE=onchain` | ✅ Integrated 2026-12-05 |
-| AI strategy, dashboard | 🛠️ Planned (see [architecture §3](../docs/ARCHITECTURE.md#3-end-to-end-architecture)) |
+| Indexer, read-only API, dashboard, landing page | ✅ Done (API and landing live) |
+| AI strategy | 🛠️ Planned |

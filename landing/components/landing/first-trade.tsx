@@ -58,13 +58,6 @@ export function FirstTrade() {
               {firstTrade.logCta}
               <ArrowUpRight aria-hidden="true" size={15} />
             </a>
-            <a
-              href={firstTrade.earlier.href}
-              className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted underline-offset-4 hover:text-text hover:underline"
-            >
-              {firstTrade.earlier.label}
-              <ArrowUpRight aria-hidden="true" size={15} />
-            </a>
           </div>
         </div>
       </Reveal>
