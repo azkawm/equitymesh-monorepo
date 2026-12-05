@@ -1,14 +1,15 @@
 "use client";
 
 import { useState, type KeyboardEvent } from "react";
+import { CHAIN_COLOR, CHAIN_FALLBACK } from "@/lib/chain-colors";
 import { hhmmOrDate, ticksFor, useWidth } from "./axis";
 
 // Pool closes per chain against the reference. Chain colors passed the dataviz palette check as
 // one four-color set; the reference is a thin gray line, always named in legend and tooltip.
 
-export const CHAIN_COLOR: Record<number, string> = { 84532: "#548cff", 1301: "#d95926", 11155111: "#199e70", 296: "#c24fa8" };
-// only for a chain not in the list above: not validated against the others, the legend names it
-const FALLBACK = "#9085e9";
+// only FALLBACK is for a chain not in the list: not validated against the others, the legend names it
+export { CHAIN_COLOR };
+const FALLBACK = CHAIN_FALLBACK;
 const REF = "#a1a1a6";
 const GRID = "#26262a";
 const SURFACE = "#0d0d0e";
@@ -119,7 +120,7 @@ export function PriceChart({ series, reference, domain, label }: { series: Price
             ))}
             {reference.length > 0 ? <path d={path(reference, true)} fill="none" stroke={REF} strokeWidth={1} /> : null}
             {series.map((s) => (
-              <path key={s.chainId} d={path(s.points, false)} fill="none" stroke={CHAIN_COLOR[s.chainId] ?? FALLBACK} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+              <path key={s.chainId} d={path(s.points, false)} pathLength={1} fill="none" stroke={CHAIN_COLOR[s.chainId] ?? FALLBACK} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" className="draw-in" />
             ))}
             {t !== null ? (
               <g>

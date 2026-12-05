@@ -113,3 +113,233 @@
     transform: none;
   }
 }
+
+/* ------------------------------------------------------------------------------------------
+   Live motion. Rule: something moves only because the data changed (or the page just loaded).
+   Transform / opacity only, ease-out, and all of it is switched off for prefers-reduced-motion.
+   ------------------------------------------------------------------------------------------ */
+@theme {
+  --color-chain-base: #548cff;
+  --color-chain-unichain: #d95926;
+  --color-chain-sepolia: #199e70;
+  --color-chain-hedera: #c24fa8;
+}
+
+@layer components {
+  /* primary panels sit one step above the canvas: hairline top light + soft drop */
+  .raised {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--color-surface-raised) 70%, transparent), var(--color-surface) 38%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.05),
+      0 12px 32px -18px rgb(0 0 0 / 0.9);
+  }
+
+  /* a value that just changed: brief tint, then back */
+  .flash-up {
+    animation: flash-up 900ms var(--ease-out-quart) both;
+  }
+  .flash-down {
+    animation: flash-down 900ms var(--ease-out-quart) both;
+  }
+  .flash-neutral {
+    animation: flash-neutral 900ms var(--ease-out-quart) both;
+  }
+
+  /* a row that just arrived */
+  .row-in {
+    animation: row-in 700ms var(--ease-out-quart) both;
+  }
+
+  /* chart lines draw in once (pathLength="1" on the path) */
+  .draw-in {
+    stroke-dasharray: 1;
+    animation: draw-in 900ms var(--ease-out-quart) both;
+  }
+  .fade-in {
+    animation: fade-in 600ms 250ms var(--ease-out-quart) both;
+  }
+  .pop-in {
+    animation: pop-in 320ms var(--ease-out-quart) both;
+  }
+
+  /* "this is the live edge" */
+  .live-dot {
+    animation: live-dot 1.8s ease-out infinite;
+    transform-origin: center;
+    transform-box: fill-box;
+  }
+
+  /* mesh hero: dots and the gap band glide to their new place when a price moves */
+  .glide {
+    transition:
+      left 800ms var(--ease-out-quart),
+      width 800ms var(--ease-out-quart),
+      background-color 400ms,
+      border-color 400ms,
+      opacity 400ms;
+  }
+  .trade-comet {
+    animation: trade-comet 1400ms cubic-bezier(0.65, 0, 0.35, 1) both;
+  }
+  .card-pulse {
+    animation: card-pulse 1600ms var(--ease-out-quart) both;
+  }
+
+  /* header ring: fills over one bot cycle, restarts when the next cycle lands */
+  .cycle-ring {
+    stroke-dasharray: 1;
+    animation: cycle-ring var(--cycle-sec, 15s) linear both;
+    transform: rotate(-90deg);
+    transform-origin: center;
+  }
+
+  .shimmer {
+    background: linear-gradient(100deg, var(--color-surface) 30%, var(--color-surface-raised) 50%, var(--color-surface) 70%);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s linear infinite;
+  }
+}
+
+@keyframes flash-up {
+  0% {
+    background-color: color-mix(in srgb, var(--color-success) 28%, transparent);
+    color: var(--color-success);
+  }
+}
+@keyframes flash-down {
+  0% {
+    background-color: color-mix(in srgb, var(--color-danger) 28%, transparent);
+    color: var(--color-danger);
+  }
+}
+@keyframes flash-neutral {
+  0% {
+    background-color: color-mix(in srgb, var(--color-signal) 24%, transparent);
+  }
+}
+@keyframes row-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px);
+    background-color: color-mix(in srgb, var(--color-signal) 14%, transparent);
+  }
+  40% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes draw-in {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+@keyframes live-dot {
+  0% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(3.2);
+  }
+}
+@keyframes trade-comet {
+  0% {
+    opacity: 0;
+    left: var(--x0);
+    top: var(--y0);
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    left: var(--x1);
+    top: var(--y1);
+  }
+}
+@keyframes card-pulse {
+  0% {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--color-success) 80%, transparent),
+      0 0 32px -4px color-mix(in srgb, var(--color-success) 55%, transparent);
+  }
+}
+@keyframes cycle-ring {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash-up,
+  .flash-down,
+  .flash-neutral,
+  .row-in,
+  .draw-in,
+  .fade-in,
+  .pop-in,
+  .live-dot,
+  .trade-comet,
+  .card-pulse,
+  .cycle-ring,
+  .shimmer {
+    animation: none;
+  }
+  .draw-in {
+    stroke-dasharray: none;
+  }
+  .trade-comet,
+  .live-dot {
+    display: none;
+  }
+  .glide {
+    transition: none;
+  }
+}
+
+@layer components {
+  /* bars grow from the left once, on load */
+  .bar-grow {
+    transform-origin: left;
+    animation: bar-grow 700ms var(--ease-out-quart) both;
+  }
+}
+@keyframes bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar-grow {
+    animation: none;
+  }
+}

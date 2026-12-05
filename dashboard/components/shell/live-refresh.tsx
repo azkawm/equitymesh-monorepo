@@ -13,6 +13,8 @@ const MIN_REFRESH_MS = 5_000;
 export function LiveRefresh() {
   const router = useRouter();
   const [state, setState] = useState<State>("connecting");
+  // counts cycle events: restarts the ring that fills until the next cycle is due
+  const [beat, setBeat] = useState(0);
   const last = useRef(0);
   const pending = useRef<number | null>(null);
 
@@ -36,7 +38,10 @@ export function LiveRefresh() {
       es = new EventSource("/api/events");
       es.onopen = () => setState("live");
       es.onerror = () => setState("reconnecting"); // EventSource retries on its own
-      es.addEventListener("cycle", refresh);
+      es.addEventListener("cycle", () => {
+        setBeat((b) => b + 1);
+        refresh();
+      });
     };
     const close = () => {
       es?.close();
@@ -65,8 +70,16 @@ export function LiveRefresh() {
 
   const tone = state === "live" ? "text-success" : state === "reconnecting" ? "text-warning" : "text-muted";
   return (
-    <span className={`inline-flex items-center gap-1.5 ${tone}`} title="Updates when the bot finishes a cycle" role="status">
-      <span aria-hidden="true" className={`size-1.5 rounded-full ${state === "live" ? "bg-success" : state === "reconnecting" ? "bg-warning" : "bg-muted"}`} />
+    <span className={`inline-flex items-center gap-1.5 ${tone}`} title="Updates when the bot finishes a cycle (every 15 s)" role="status">
+{state === "live" ? (
+        // one turn = one bot cycle (15 s); it restarts when the cycle lands
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none">
+          <circle cx="7" cy="7" r="5" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2" />
+          <circle key={beat} cx="7" cy="7" r="5" pathLength={1} stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="cycle-ring" />
+        </svg>
+      ) : (
+        <span aria-hidden="true" className={`size-1.5 rounded-full ${state === "reconnecting" ? "bg-warning" : "bg-muted"}`} />
+      )}
       {LABEL[state]}
     </span>
   );

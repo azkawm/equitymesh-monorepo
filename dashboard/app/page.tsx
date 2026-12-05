@@ -1,6 +1,10 @@
 import { ArrowRight, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { CycleTable } from "@/components/cycles/cycle-table";
+import { ActivityTape } from "@/components/live/activity-tape";
+import { Kpi, NetBars } from "@/components/live/kpi";
+import { MeshHero } from "@/components/live/mesh-hero";
+import { RollingNumber } from "@/components/live/rolling-number";
 import { BarList, toRows } from "@/components/ui/bar-list";
 import { Metric } from "@/components/ui/metric";
 import { PageHeader, Panel } from "@/components/ui/page-header";
@@ -9,16 +13,31 @@ import { WindowPicker } from "@/components/ui/window-picker";
 import { api, isWindow, settle } from "@/lib/api/client";
 import { needsAttention } from "@/lib/attention";
 import { bps, dateTimeUtc, ms, usdt } from "@/lib/format";
+import { buildMeshStocks, buildTape } from "@/lib/mesh";
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
 
-// Overview answers one question first: does anything need the operator right now? Then what
-// the bot did in the chosen window (/api/metrics), then its latest cycles.
+const OUTCOME_TONE: Record<string, string> = {
+  EXECUTED: "bg-success",
+  SIMULATED: "bg-success/60",
+  REJECTED: "bg-danger/80",
+  PARTIAL: "bg-warning",
+  FAILED: "bg-danger",
+  TIMEOUT: "bg-warning",
+  HALTED: "bg-warning",
+  NO_ACTION: "bg-border-strong/70",
+  WAIT: "bg-border-strong/70",
+  SKIPPED: "bg-border-strong/70",
+};
+
+// Overview answers one question first: does anything need the operator right now? Then the result
+// in the chosen window, the live picture (every stock across its chains, and what just happened
+// on-chain), what the bot decided (/api/metrics), and its latest cycles.
 export default async function OverviewPage({ searchParams }: { searchParams: Search }) {
   const sp = await searchParams;
   const w = typeof sp.window === "string" && isWindow(sp.window) ? sp.window : "24h";
 
-  const [health, status, indexer, markets, partial, metrics, latest, oracles] = await Promise.all([
+  const [health, status, indexer, markets, partial, metrics, latest, oracles, trades, swaps] = await Promise.all([
     settle(api.health()),
     settle(api.status()),
     settle(api.indexer()),
@@ -27,7 +46,16 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
     settle(api.metrics({ window: w })),
     settle(api.cycles({ limit: 6 })),
     settle(api.oracleLatest()),
+    settle(api.trades({ limit: 60 })),
+    settle(api.swaps({ limit: 8 })),
   ]);
+  const tradeItems = trades.ok ? trades.data.items : [];
+  // realized net of the latest live trades, oldest first, for the bars next to the headline number
+  const recentNets = tradeItems
+    .filter((t) => t.mode === "LIVE" && t.outcome === "EXECUTED" && t.actualNet !== null)
+    .slice(0, 24)
+    .map((t) => Number(BigInt(t.actualNet!)) / 1e6)
+    .reverse();
 
   const attention = needsAttention({
     health: health.ok ? health.data : null,
@@ -87,6 +115,72 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
         )}
       </section>
 
+      {metrics.ok ? (
+        <section aria-labelledby="result-title">
+          <h2 id="result-title" className="sr-only">
+            Result in this window
+          </h2>
+          <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
+            <Kpi
+              label="Realized net"
+              hint={`${metrics.data.pnl.trades} live trade${metrics.data.pnl.trades === 1 ? "" : "s"} · ${w === "all" ? "all time" : `last ${w}`}`}
+              tone={BigInt(metrics.data.pnl.actualNet) < 0n ? "danger" : metrics.data.pnl.trades ? "success" : "default"}
+              lead
+              aside={<NetBars values={recentNets} />}
+            >
+              {/* truncated to cents like every other amount on the page, never rounded up */}
+              <RollingNumber value={Number(BigInt(metrics.data.pnl.actualNet) / 10_000n) / 100} decimals={2} signed />
+              <span className="ml-2 text-base font-normal text-muted">mUSDT</span>
+            </Kpi>
+            <Kpi
+              label="Trades executed"
+              hint={
+                metrics.data.execution.successRate === null
+                  ? "no live attempts yet"
+                  : `${Math.round(metrics.data.execution.successRate * 100)}% success · ${metrics.data.execution.partial} partial · ${metrics.data.execution.failed} failed`
+              }
+            >
+              <RollingNumber value={metrics.data.execution.executed} />
+            </Kpi>
+            <Kpi label="Gap closed" hint="average, before → after a trade">
+              {metrics.data.gap.avgBeforeBps === null || metrics.data.gap.avgAfterBps === null ? (
+                <span className="text-muted">n/a</span>
+              ) : (
+                <>
+                  <RollingNumber value={metrics.data.gap.avgBeforeBps / 100} decimals={2} suffix="%" />
+                  <span aria-hidden="true" className="mx-1.5 text-muted">
+                    →
+                  </span>
+                  <span className="sr-only"> to </span>
+                  <RollingNumber value={metrics.data.gap.avgAfterBps / 100} decimals={2} suffix="%" className="text-success" />
+                </>
+              )}
+            </Kpi>
+            <Kpi label="Opportunities" hint={`${metrics.data.approved} approved · ${metrics.data.rejected} rejected`}>
+              <RollingNumber value={metrics.data.opportunities} />
+            </Kpi>
+          </dl>
+        </section>
+      ) : null}
+
+      <section aria-labelledby="mesh-title" className="space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+          <h2 id="mesh-title" className="text-xl font-semibold">
+            Live Mesh
+          </h2>
+          <p className="text-sm text-muted">Each stock on every chain, against its reference price. A gap opens, the bot buys where it is cheap and sells where it is rich.</p>
+        </div>
+        {!markets.ok ? (
+          <div className="rounded-md border border-border bg-surface">
+            <SectionError what="the markets" error={markets.error} />
+          </div>
+        ) : markets.data.length === 0 ? (
+          <p className="rounded-md border border-border bg-surface px-5 py-6 text-sm text-muted">No market data yet: the bot writes it with its first cycle.</p>
+        ) : (
+          <MeshHero stocks={buildMeshStocks(markets.data, tradeItems)} />
+        )}
+      </section>
+
       {!metrics.ok ? (
         <Panel title="Activity">
           <SectionError what="metrics" error={metrics.error} />
@@ -94,24 +188,10 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
       ) : (
         <>
           <div className="grid gap-6 lg:grid-cols-2">
-            <Panel title="What the Bot Did" meta={<span className="font-mono text-xs text-muted tabular">{metrics.data.cycles.toLocaleString("en-US")} cycles</span>}>
-              <div className="space-y-6 p-5">
-                <div>
-                  <p className="mb-3 font-mono text-xs text-muted">Outcomes</p>
-                  <BarList rows={toRows(metrics.data.byOutcome)} total={metrics.data.cycles} empty="No cycles in this window." />
-                </div>
-                <div>
-                  <p className="mb-3 font-mono text-xs text-muted">Why There Was No Trade</p>
-                  <BarList
-                    rows={toRows(metrics.data.noActionByReason)}
-                    total={Object.values(metrics.data.noActionByReason).reduce((a, b) => a + b, 0)}
-                    empty="Every cycle in this window acted."
-                  />
-                </div>
-              </div>
-            </Panel>
-
             <div className="space-y-6">
+              <Panel title="On-Chain, Just Now" meta={<span className="font-mono text-xs text-muted">noise pushes and the bot&apos;s answers</span>}>
+                {!swaps.ok ? <SectionError what="the latest swaps" error={swaps.error} /> : <ActivityTape items={buildTape(swaps.data.items)} />}
+              </Panel>
               <Panel title="Decisions" meta={<span className="font-mono text-xs text-muted tabular">{metrics.data.opportunities} opportunities</span>}>
                 <div className="grid gap-6 p-5 sm:grid-cols-[11rem_1fr]">
                   <dl>
@@ -125,6 +205,25 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
                   </div>
                 </div>
               </Panel>
+            </div>
+
+            <div className="space-y-6">
+            <Panel title="What the Bot Did" meta={<span className="font-mono text-xs text-muted tabular">{metrics.data.cycles.toLocaleString("en-US")} cycles</span>}>
+              <div className="space-y-6 p-5">
+                <div>
+                  <p className="mb-3 font-mono text-xs text-muted">Outcomes</p>
+                  <BarList rows={toRows(metrics.data.byOutcome)} total={metrics.data.cycles} empty="No cycles in this window." tone={OUTCOME_TONE} />
+                </div>
+                <div>
+                  <p className="mb-3 font-mono text-xs text-muted">Why There Was No Trade</p>
+                  <BarList
+                    rows={toRows(metrics.data.noActionByReason)}
+                    total={Object.values(metrics.data.noActionByReason).reduce((a, b) => a + b, 0)}
+                    empty="Every cycle in this window acted."
+                  />
+                </div>
+              </div>
+            </Panel>
 
               <Panel title="Execution" meta={<span className="font-mono text-xs text-muted tabular">{metrics.data.execution.attempted} live attempts</span>}>
                 {/* two inner columns only from xl: below that a column is too narrow for label, value and hint */}

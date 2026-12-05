@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ticksFor } from "../components/charts/axis";
 import { api, ApiError, apiBase } from "../lib/api/client";
-import type { CycleSummary, Health, IndexerStatus, MarketLatest, OracleLatest, Status } from "../lib/api/types";
+import type { CycleSummary, Health, IndexerStatus, MarketLatest, OracleLatest, Status, TradeItem } from "../lib/api/types";
 import { needsAttention } from "../lib/attention";
 import { cycleHeading, cycleTabTitle } from "../lib/cycle-title";
 import { ago, bps, units, usdt } from "../lib/format";
+import { buildMeshStocks, buildTape, lanePercent, MESH_RANGE_BPS } from "../lib/mesh";
 
 const NOW = Date.parse("2026-12-05T12:00:00.000Z");
 
@@ -127,5 +128,76 @@ describe("cycle names", () => {
   it("names a cycle by when it ran", () => {
     expect(cycleHeading("2026-12-05T13:31:17.771Z")).toBe("Dec 5, 2026 · 13:31:17 UTC");
     expect(cycleTabTitle("2026-12-04T18:21:39.188Z")).toBe("Cycle Dec 4 18:21:39 UTC");
+  });
+});
+
+describe("mesh hero data", () => {
+  const venue = (chainId: number, name: string, midPriceE8: string, deviationBps: number | null) => ({
+    chainId,
+    name,
+    blockNumber: 1,
+    poolId: "0x00",
+    midPriceE8,
+    deviationBps,
+    paused: false,
+    lpFee: 3000,
+    liquidity: "1",
+    maxQuotePerSwap: "0",
+    maxStockPerSwap: "0",
+    gasPriceWei: "0",
+    bot: { quote: "0", stock: "0", eth: "0" },
+  });
+  const market = {
+    ticker: "ZM",
+    updatedAt: "2026-12-05T16:40:00.000Z",
+    cycleId: "c1",
+    view: {
+      ticker: "ZM",
+      stockSymbol: "mZM",
+      takenAt: "2026-12-05T16:40:00.000Z",
+      gapBps: 391,
+      cheapestChainId: 1301,
+      richestChainId: 84532,
+      priceError: null,
+      reference: { stockPriceE8: "8000000000", ethPriceE8: "300000000000", updatedAt: "2026-12-05T16:39:50.000Z", ageSec: 10, source: "api", provider: "simulation" },
+      venues: [venue(84532, "Base Sepolia", "8312000000", 390), venue(1301, "Unichain Sepolia", "7999000000", -1)],
+      errors: [{ chainId: 11155111, name: "Sepolia", message: "HTTP request failed." }],
+    },
+  } as unknown as MarketLatest;
+  const trade = (over: Record<string, unknown>) =>
+    ({ cycleId: "t1", ticker: "ZM", outcome: "EXECUTED", mode: "LIVE", buyChainId: 1301, sellChainId: 84532, actualNet: "3210000", estimatedNet: "3000000", startedAt: "2026-12-05T16:40:05.000Z", legs: [], ...over }) as unknown as TradeItem;
+  const now = Date.parse("2026-12-05T16:43:05.000Z");
+
+  it("places a pool on the rail by its distance from the reference, clamped at +/-5%", () => {
+    expect(lanePercent(0)).toBe(50);
+    expect(lanePercent(250)).toBe(75);
+    expect(lanePercent(-500)).toBe(0);
+    expect(lanePercent(900)).toBe(100);
+    expect(lanePercent(null)).toBe(50);
+    expect(MESH_RANGE_BPS).toBe(500);
+  });
+
+  it("builds one stock with its venues, fee floor, unreadable chains and latest trade", () => {
+    const [s] = buildMeshStocks([market], [trade({ cycleId: "other", ticker: "NVDA" }), trade({}), trade({ cycleId: "older" })], now);
+    expect(s).toMatchObject({ ticker: "ZM", reference: 80, gapBps: 391, floorBps: 60, unreadable: ["Sepolia"] });
+    expect(s!.venues.map((v) => [v.chainId, v.price, v.devBps])).toEqual([[84532, 83.12, 390], [1301, 79.99, -1]]);
+    expect(s!.lastTrade).toEqual({ cycleId: "t1", buyChainId: 1301, sellChainId: 84532, buyName: "Unichain", sellName: "Base", net: 3.21, live: true, agoText: "3m ago" });
+  });
+
+  it("falls back to the estimate for a dry run and to no trade when there is none", () => {
+    const [dry] = buildMeshStocks([market], [trade({ outcome: "SIMULATED", mode: "DRY_RUN", actualNet: null })], now);
+    expect(dry!.lastTrade).toMatchObject({ net: 3, live: false });
+    expect(buildMeshStocks([market], [trade({ outcome: "REJECTED", buyChainId: null, sellChainId: null })], now)[0]!.lastTrade).toBeNull();
+  });
+
+  it("words the activity tape by who traded", () => {
+    const swap = (traderLabel: "bot" | "noise" | "other", side: "BUY" | "SELL") => ({
+      chainId: 84532, chainName: "Base Sepolia", txHash: "0xabc", logIndex: 1, time: "2026-12-05T16:42:35.000Z", ticker: "ZM", side, traderLabel, quoteAmount: "9710400000", priceE8: "8312000000", explorerUrl: "https://x/tx/0xabc",
+    });
+    const [noise, bot, other] = buildTape([swap("noise", "BUY"), swap("bot", "SELL"), swap("other", "BUY")], now);
+    expect(noise).toMatchObject({ text: "Noise pushed ZM up on Base", detail: "9,710 mUSDT · pool now 83.12", agoText: "30s ago", who: "noise" });
+    expect(bot!.text).toBe("Bot sold ZM on Base");
+    expect(other!.text).toBe("Someone bought ZM on Base");
+    expect(buildTape([swap("noise", "SELL")], now)[0]!.text).toBe("Noise pushed ZM down on Base");
   });
 });

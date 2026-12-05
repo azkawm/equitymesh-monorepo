@@ -41,6 +41,19 @@ Every section loads on its own: one failing endpoint shows an error in that pane
 - `lib/attention.ts`: the Overview's "needs attention" rules, pure and unit tested.
 - `lib/types/cycle-record.ts` mirrors **schemaVersion 3** from `bot/src/log/cycleRecord.ts` (the full record behind `/api/cycles/:id`).
 
+## Live motion
+
+The Overview leads with the result (headline numbers), then the **Live Mesh**: each stock as one lane per chain, a dot per pool placed by its distance from the reference price (+/-5%), and a band for the gap between the cheapest and richest pool. Next to it, **On-Chain, Just Now** lists the latest noise pushes and bot swaps.
+
+One rule: something moves only because the data changed (or the page just loaded). The page re-renders when a bot cycle lands (`/api/events`), and then:
+
+- mesh dots and the gap band glide to their new place; a new trade sends a pulse from the buy chain to the sell chain (`components/live/mesh-hero.tsx`, data in `lib/mesh.ts`, unit tested)
+- changed values flash green / red / neutral (`Flash`), headline numbers count to their new value (`RollingNumber`), new rows slide in
+- the header ring fills over one 15 s cycle and restarts when the cycle arrives; the tab underline slides
+- chart lines draw in once, the newest gap sample pulses, Markets opens on the last hour
+
+All of it is CSS on transform / opacity (`app/globals.css`, "Live motion"), no animation library, and it is switched off under `prefers-reduced-motion`. Every animated value is also printed as text.
+
 ## Charts
 
 Hand-built SVG, no chart library (`components/charts/`).
