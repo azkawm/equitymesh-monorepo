@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+// One tab per area the API covers (docs/API.md).
 const TABS = [
   { href: "/", label: "Overview" },
-  { href: "/cycles", label: "Cycles" },
   { href: "/markets", label: "Markets" },
-  { href: "/issuer", label: "Issuer" },
+  { href: "/trades", label: "Trades" },
+  { href: "/cycles", label: "Cycles" },
+  { href: "/inventory", label: "Inventory" },
 ];
 
 export function NavTabs() {

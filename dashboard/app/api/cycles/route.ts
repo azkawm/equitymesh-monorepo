@@ -8,7 +8,8 @@ export const dynamic = "force-dynamic";
 
 const Query = z.object({
   ticker: ticker.optional(),
-  outcome: z.enum(["EXECUTED", "PARTIAL", "FAILED", "NO_ACTION", "SIMULATED", "SKIPPED", "HALTED", "TIMEOUT"]).optional(),
+  // every outcome the bot logs (docs/BOT_SPEC.md §5), incl. REJECTED / STALE / WAIT
+  outcome: z.enum(["EXECUTED", "PARTIAL", "FAILED", "NO_ACTION", "SIMULATED", "SKIPPED", "HALTED", "TIMEOUT", "REJECTED", "STALE", "WAIT"]).optional(),
   mode: mode.optional(),
   before: time.optional(),
   limit: limit.default(50),

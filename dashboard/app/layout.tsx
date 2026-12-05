@@ -3,16 +3,18 @@ import { GeistSans } from "geist/font/sans";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { AppHeader } from "@/components/shell/app-header";
-import { DATA_SOURCE } from "@/lib/data";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "EquityMesh Operator", template: "%s · EquityMesh Operator" },
-  description: "Operator view of the EquityMesh arbitrage bot: cycles, markets and policy.",
+  description: "Operator view of the EquityMesh arbitrage bot: cycles, trades, markets and inventory.",
   robots: { index: false, follow: false },
 };
 
 export const viewport: Viewport = { themeColor: "#050505", colorScheme: "dark" };
+
+// every page reads the live API at request time; nothing is prerendered at build
+export const dynamic = "force-dynamic";
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
@@ -30,7 +32,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         </main>
         <footer className="border-t border-border">
           <p className="mx-auto max-w-[80rem] px-6 py-6 font-mono text-xs text-muted lg:px-10">
-            {DATA_SOURCE.label}: {DATA_SOURCE.detail} Chains, tickers, pool IDs and addresses come from contracts/deployments.
+            Read-only view of the bot&apos;s database through the EquityMesh API (docs/API.md). Amounts in mUSDT; testnet prototype.
           </p>
         </footer>
       </body>

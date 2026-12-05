@@ -122,7 +122,7 @@ BUY legs: `amountIn` is mUSDT, `amountOut` is stock. SELL legs: the reverse.
 ### `GET /api/cycles?ticker=&outcome=&mode=&before=&limit=50`
 Every cycle (a cycle runs every 15 s). Same fields as a trade, without `legs`, plus `reasonCode`,
 `session`, `proposalAction`, `approved`, `timings`, `breakerOpen`, `errorCount`.
-`outcome`: `EXECUTED`, `PARTIAL`, `FAILED`, `NO_ACTION`, `SIMULATED`, `SKIPPED`, `HALTED`, `TIMEOUT`.
+`outcome`: `EXECUTED`, `PARTIAL`, `FAILED`, `NO_ACTION`, `SIMULATED`, `REJECTED`, `STALE`, `WAIT`, `SKIPPED`, `HALTED`, `TIMEOUT` (every value the bot logs, `docs/BOT_SPEC.md` §5).
 
 ### `GET /api/cycles/:cycleId`
 The full cycle record exactly as the bot logged it (docs/BOT_SPEC.md section 2): risk checks with

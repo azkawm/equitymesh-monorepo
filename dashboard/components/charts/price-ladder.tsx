@@ -1,4 +1,4 @@
-import { chainName } from "@/lib/deployments";
+import { chainName } from "@/lib/server/chains";
 import { bps, priceE8 } from "@/lib/format";
 import type { CycleRecord } from "@/lib/types/cycle-record";
 

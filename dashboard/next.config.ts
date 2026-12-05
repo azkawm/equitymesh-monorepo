@@ -1,6 +1,12 @@
 import type { NextConfig } from "next";
 import path from "node:path";
 
+// EQUITYMESH_API_URL points the UI at another deployment of the API (e.g. the public one while
+// developing without a local database). When set, the browser's /api/* calls (the live event
+// stream) are proxied there too, ahead of this app's own route handlers. Unset in production:
+// the UI and the API are the same app.
+const remoteApi = process.env.EQUITYMESH_API_URL?.replace(/\/+$/, "");
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
@@ -8,6 +14,9 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(import.meta.dirname, ".."),
   transpilePackages: ["@equitymesh/db"],
   serverExternalPackages: ["@libsql/client", "libsql"],
+  async rewrites() {
+    return remoteApi ? { beforeFiles: [{ source: "/api/:path*", destination: `${remoteApi}/api/:path*` }], afterFiles: [], fallback: [] } : [];
+  },
 };
 
 export default nextConfig;

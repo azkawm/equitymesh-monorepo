@@ -1,0 +1,90 @@
+// What an operator has to act on now, derived from the API responses. Pure, so it is testable
+// without a server. Each item exists only because a field in the data says so.
+import type { CycleSummary, Health, IndexerStatus, MarketLatest, Status } from "./api/types";
+import { ago, ageSec, timeUtc } from "./format";
+import { chainName } from "./server/chains";
+
+export type Attention = { level: "danger" | "warning"; title: string; detail: string; cycleId: string | null };
+
+export function needsAttention(i: {
+  health: Health | null;
+  status: Status | null;
+  indexer: IndexerStatus | null;
+  markets: MarketLatest[] | null;
+  /** newest PARTIAL cycle, if any */
+  partial: CycleSummary | null;
+  now?: number;
+}): Attention[] {
+  const now = i.now ?? Date.now();
+  const items: Attention[] = [];
+
+  if (i.health && !i.health.bot.alive) {
+    items.push({
+      level: "danger",
+      title: i.health.bot.lastCycleAt ? "The bot has stopped producing cycles" : "The bot has not logged a cycle yet",
+      detail: i.health.bot.lastCycleAt
+        ? `Last cycle ${ago(i.health.bot.lastCycleAgeSec)}; it should finish one every 15 s (stale after ${i.health.bot.staleAfterSec} s). Check the bot service.`
+        : "Start the bot; cycles appear here as it logs them.",
+      cycleId: null,
+    });
+  }
+
+  if (i.status?.breakerOpen) {
+    items.push({
+      level: "danger",
+      title: "Circuit breaker open",
+      detail: "New trades are paused; the bot keeps monitoring. Resume is manual (npm start -- --resume) after checking the cause.",
+      cycleId: i.partial?.cycleId ?? i.status.lastCycle?.cycleId ?? null,
+    });
+  }
+
+  // a PARTIAL in the last 24h left a one-sided position (docs/BOT_SPEC.md §3.2)
+  if (i.partial && now - Date.parse(i.partial.startedAt) <= 86_400_000) {
+    items.push({
+      level: "warning",
+      title: `One-sided ${i.partial.ticker ?? ""} position from ${timeUtc(i.partial.startedAt)}`.replace("  ", " "),
+      detail: "One leg confirmed, the other did not. There is no automatic unwind: retry, unwind or hold.",
+      cycleId: i.partial.cycleId,
+    });
+  }
+
+  for (const c of i.indexer?.chains ?? []) {
+    if (!c.alive) {
+      items.push({
+        level: "warning",
+        title: `Indexer stalled on ${c.name}`,
+        detail: `No progress ${ago(ageSec(c.updatedAt, now))} (stale after ${i.indexer!.staleAfterSec} s). Chain charts and swaps for ${c.name} are out of date.`,
+        cycleId: null,
+      });
+    }
+  }
+
+  // a venue that fails usually fails for every stock: one item per chain and message
+  const venueErrors = new Map<string, { chain: string; message: string; tickers: string[]; cycleId: string }>();
+  for (const m of i.markets ?? []) {
+    if (m.view.priceError) {
+      items.push({
+        level: "warning",
+        title: `No reference price for ${m.ticker}`,
+        detail: `The price API failed (${m.view.priceError}); the bot trades nothing on ${m.ticker} until it recovers.`,
+        cycleId: m.cycleId,
+      });
+    }
+    for (const e of m.view.errors) {
+      const key = `${e.chainId}|${e.message}`;
+      const entry = venueErrors.get(key) ?? { chain: e.name || chainName(e.chainId), message: e.message, tickers: [], cycleId: m.cycleId };
+      entry.tickers.push(m.ticker);
+      venueErrors.set(key, entry);
+    }
+  }
+  for (const v of venueErrors.values()) {
+    items.push({
+      level: "warning",
+      title: `${v.chain} unreadable`,
+      detail: `The bot could not read ${v.chain} for ${v.tickers.join(", ")} (${v.message}), so it trades only on the other venues.`,
+      cycleId: v.cycleId,
+    });
+  }
+
+  return items;
+}

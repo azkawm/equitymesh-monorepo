@@ -40,3 +40,22 @@ export const dateTimeUtc = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11,
 export const shortHex = (hex: string, head = 6, tail = 4) => `${hex.slice(0, head + 2)}…${hex.slice(-tail)}`;
 
 export const pct = (part: number, whole: number) => (whole === 0 ? "n/a" : `${Math.round((part / whole) * 100)}%`);
+
+// docs/API.md "Conventions": quote amounts are mUSDT with 6 decimals, stock amounts 18.
+export const QUOTE = { decimals: 6, symbol: "mUSDT" } as const;
+export const STOCK_DECIMALS = 18;
+
+/** Quote raw units -> "1,234.56 mUSDT" (signed: "+…"). */
+export const usdt = (raw: string | null, signed = false) => quote(raw, QUOTE.decimals, QUOTE.symbol, { signed });
+
+/** Seconds -> "12s ago" / "4m ago" / "3h ago" / "2d ago". */
+export function ago(sec: number | null): string {
+  if (sec === null) return "n/a";
+  if (sec < 60) return `${sec}s ago`;
+  if (sec < 3600) return `${Math.floor(sec / 60)}m ago`;
+  if (sec < 86_400) return `${Math.floor(sec / 3600)}h ago`;
+  return `${Math.floor(sec / 86_400)}d ago`;
+}
+
+/** ISO time -> seconds before now (never negative). */
+export const ageSec = (iso: string, now = Date.now()) => Math.max(0, Math.round((now - Date.parse(iso)) / 1000));
