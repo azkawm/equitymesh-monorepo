@@ -2,7 +2,8 @@
 
 The backend (price feed, bot, indexer, read-only API) and the landing page run as one Docker Compose project
 on a Linux server, behind the server's nginx. Public endpoints:
-**https://api-equitymesh.projectdeadwood.my.id** (API) and **https://equitymesh.projectdeadwood.my.id** (landing page).
+**https://api-equitymesh.projectdeadwood.my.id** (API), **https://app-equitymesh.projectdeadwood.my.id** (dashboard)
+and **https://equitymesh.projectdeadwood.my.id** (landing page).
 
 ```mermaid
 flowchart LR
@@ -30,7 +31,7 @@ flowchart LR
 | `feed` | Team price feed: HTTP prices + pushes to the PriceOracles | 127.0.0.1:3000 | only `/api/v1/prices/*` via nginx; the admin UI is SSH-tunnel only |
 | `bot` | Arbitrage bot, `DRY_RUN=true`, no `--live` flag: cannot send transactions | - | - |
 | `indexer` | Pool, hook, router and oracle events into SQLite | - | - |
-| `api` | Dashboard app serving the read-only API ([`docs/API.md`](../docs/API.md)) | 127.0.0.1:3001 | `/api/*` via nginx |
+| `api` | Dashboard app: operator UI + the read-only API ([`docs/API.md`](../docs/API.md)) | 127.0.0.1:3001 | `/api/*` on the API domain; the whole app on the dashboard domain ([nginx site](nginx/app-equitymesh.projectdeadwood.my.id.conf), GET only) |
 | `landing` | Static landing page in unprivileged nginx (own image, `landing` compose profile) | 127.0.0.1:3002 | everything, via nginx on its own domain |
 
 One image (`equitymesh-backend`, built from the root [`Dockerfile`](../Dockerfile)) runs the four backend services;
@@ -151,7 +152,8 @@ It sits behind the `landing` compose profile, so a backend deploy never touches 
 with the public URLs baked in, push `ghcr.io/azkawm/equitymesh-landing:<commit>`, then the same deploy key runs
 `deploy-landing <commit>` ([`deploy.sh`](deploy.sh)): pull, tag as `equitymesh-landing:latest` (the old one
 stays as `:previous`), recreate, wait for the container + public 200, **roll back** to `:previous` on failure.
-The git checkout is not moved. "Launch App" points to the repo variable `LANDING_APP_URL` (unset = "Coming soon");
+The git checkout is not moved. "Launch App" points to the repo variable `LANDING_APP_URL` (a full URL with `https://`, e.g.
+`https://app-equitymesh.projectdeadwood.my.id`; unset = "Coming soon"; anything else fails the build);
 after changing it, run the workflow by hand (Actions → landing → Run workflow).
 
 The GHCR package `equitymesh-landing` must be **public**, like the backend's.

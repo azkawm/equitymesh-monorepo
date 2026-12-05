@@ -58,6 +58,8 @@ docker compose up -d --build           # the whole backend locally
 
 - Landing page: **https://equitymesh.projectdeadwood.my.id** (static `landing` container, deployed by
   [.github/workflows/landing.yml](.github/workflows/landing.yml) on every landing change, with rollback)
+- Dashboard: **https://app-equitymesh.projectdeadwood.my.id** (the `api` container serves the UI too; deployed by
+  backend.yml)
 - Public, read-only API: **https://api-equitymesh.projectdeadwood.my.id**
   - `/api/*`: bot status, cycles, swaps, prices, health (see [docs/API.md](docs/API.md))
   - `/api/v1/prices/symbol/NASDAQ/<TICKER>`: live feed prices
@@ -105,8 +107,6 @@ docker compose up -d --build           # the whole backend locally
 ## Open work
 
 - Hedera deploy (needs ~350 HBAR on the deployer account), then add chain 296 to the dashboard
-- Public dashboard URL (the UI already runs inside the `api` container; it needs a domain + nginx site),
-  then rebuild the landing with `NEXT_PUBLIC_APP_URL`
 - A more reliable Unichain Sepolia RPC
 - Refresh [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the feed, Docker and CI/CD
 - Hackathon submission write-up
