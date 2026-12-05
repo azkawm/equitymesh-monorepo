@@ -102,4 +102,4 @@ jobs:
           ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
             "ubuntu@$DEPLOY_HOST" "deploy $GITHUB_SHA"
       - name: Public API answers
-        run: curl -fsS -m 20 https://api-equitymesh.mooo.com/api/health
+        run: curl -fsS -m 20 https://api-equitymesh.projectdeadwood.my.id/api/health

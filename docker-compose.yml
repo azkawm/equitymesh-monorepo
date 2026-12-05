@@ -5,7 +5,7 @@
 #   docker compose down                 stop
 #
 # Nothing is published to the internet: ports bind to 127.0.0.1 only (Docker bypasses ufw, so a
-# plain "3000:3000" would be public). The host's nginx serves https://api-equitymesh.mooo.com.
+# plain "3000:3000" would be public). The host's nginx serves https://api-equitymesh.projectdeadwood.my.id.
 #
 # Host files (never in the image):
 #   contracts/.env                 keys + RPC URLs, mounted read-only (feed, bot, indexer)
