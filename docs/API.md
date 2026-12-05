@@ -1,7 +1,8 @@
 # EquityMesh read-only API (for the dashboard)
 
 Served by the dashboard's Next.js app (`dashboard/`, route handlers under `dashboard/app/api`). Read-only, no login: it
-only reads the SQLite database the bot and the indexer write. The dashboard pages live in
+only reads the SQLite database the bot and the indexer write. The one exception is `POST /api/control`
+([CONTROL_API.md](CONTROL_API.md)): server-only, behind a token, and it writes nothing but the control settings. The dashboard pages live in
 the same app, so calls are same-origin: `fetch("/api/markets")`. Server components can also skip HTTP
 and call the same queries directly: `import { listCycles } from "@equitymesh/db"` (that is what the
 routes do; see `dashboard/app/api` and `dashboard/lib/server`).
@@ -225,6 +226,19 @@ Indexer progress per chain. `alive` is false when a chain has not advanced for `
 { "ok": true, "staleAfterSec": 120,
   "chains": [{ "chainId": 1301, "name": "Unichain Sepolia", "indexedBlock": 69541801, "safeHeadBlock": 69541801,
                "lagBlocks": 0, "updatedAt": "…", "alive": true, "streams": [] }] }
+```
+
+### `GET /api/control` (and `POST`, server-only)
+The settings that can be changed while the bot runs (minimum net profit, paused / focused chains), what the bot
+applied in its latest cycle, the limits and the change log. `GET` is public and read-only. `POST` changes a setting,
+works from the server only and needs a token. Full reference: [CONTROL_API.md](CONTROL_API.md); what a chat AI must do
+with it: [AI_SPEC.md](AI_SPEC.md).
+```json
+{ "writable": false, "limits": { "maxMinNetProfit": 50, "minActiveChains": 2, "defaultPauseTtlSec": 86400, "maxTtlSec": 604800 },
+  "settings": { "minNetProfit": { "global": null, "perStock": {} }, "pausedChains": [], "focus": null },
+  "applied": { "at": "…", "effective": { "activeChainIds": [84532, 1301, 11155111], "skippedChains": [], "minNetProfit": { "NVDA": "1" }, "ignored": [] },
+               "scope": { "chainIds": [84532, 1301, 11155111], "tickers": ["NVDA"] }, "defaultMinNetProfit": "1", "chains": [{ "chainId": 84532, "name": "Base Sepolia" }] },
+  "log": [] }
 ```
 
 ### `GET /api/events` (live stream)

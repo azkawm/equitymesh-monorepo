@@ -1,7 +1,8 @@
 # Control API
 
 The few things that can be changed while the bot runs, by an operator, a script or a chat AI. All
-three use the same commands, so the bot behaves the same whoever asks.
+three use the same commands, so the bot behaves the same whoever asks. What a chat AI must do with
+them (confirm, give reasons, verify, never invent numbers): [AI_SPEC.md](AI_SPEC.md).
 
 ```
 chat AI  ─┐

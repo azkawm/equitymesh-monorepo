@@ -751,10 +751,27 @@ DRY_RUN=false npm start -w bot -- --live  # LIVE: sends transactions (owner's OK
   `--live` with `DRY_RUN=true` is ignored with a note.
 - Ctrl+C (or SIGTERM) finishes the current cycle, then exits; a second Ctrl+C forces the exit.
 - With `--once`, the exit code is 1 when the cycle ended `FAILED`, `PARTIAL` or `HALTED`.
-- Production: the `bot` service in `docker-compose.yml` runs `tsx src/cli/run.ts` without `--live`,
-  with `DRY_RUN=true`, `MARKET_HOURS=off`, `PRICE_API_BASE_URL=http://feed:3000` (the feed container) and
-  `UNICHAIN_SEPOLIA_RPC_URL=https://sepolia.unichain.org`. `cycles.jsonl` is kept in the data volume
-  (`data/bot-logs`), and the database in `data/`. That service can never send a transaction.
+- Production: the `bot` service in `docker-compose.yml` runs `tsx src/cli/run.ts --live` with `MARKET_HOURS=off`,
+  `PRICE_API_BASE_URL=http://feed:3000` (the feed container) and public RPCs for Unichain and Sepolia.
+  `DRY_RUN` comes from `deploy/ops.defaults.env` (`true`) unless `ops.env` on the server sets `DRY_RUN=false`,
+  so a deploy never switches the bot to LIVE by itself. `cycles.jsonl` is kept in the data volume
+  (`data/bot-logs`), and the database in `data/`.
+
+### 6.4 Control settings (changed while the bot runs)
+
+At the start of every cycle the bot loads the control settings from the database
+(`packages/db/src/control.ts`, written through the control API: [CONTROL_API.md](CONTROL_API.md)):
+
+| Setting | Effect in the cycle |
+|---|---|
+| Paused chain / focus | The chain's venues are left out before the monitor runs: not read, not traded. A stock left with one venue reports `INSUFFICIENT_ACTIVE_VENUES` |
+| Minimum net profit (global or per stock) | Replaces `MIN_NET_PROFIT` for that stock in the risk engine when it is higher; never lower |
+
+Rules the bot applies itself, whatever is stored: at least two chains stay active (otherwise the pause / focus is
+ignored and reported), a threshold above 50 mUSDT or not a number is ignored, and a read error means "no settings".
+The console prints a `control:` line when what is applied changes. No other policy value can be changed at run time.
+The noise trader (`src/cli/noise.ts`, see the bot README) and a future chat AI ([AI_SPEC.md](AI_SPEC.md)) never touch
+the cycle itself.
 
 ---
 
