@@ -9,6 +9,15 @@ npm run build -w landing
 npm run test -w landing  # demo math + state machine
 npm run lint -w landing
 npm run typecheck -w landing
+npm run export -w landing  # static copy in landing/out/ (plain HTML/CSS/JS)
+```
+
+## Docker
+
+The static export runs in unprivileged nginx (`landing/Dockerfile`, `landing/nginx.conf`), capped at 1 CPU / 2 GB. It sits behind the `landing` compose profile, so the backend deploy (`deploy/deploy.sh`, which only pulls the backend image) never starts it:
+
+```shell
+docker compose --profile landing up -d --build landing   # http://127.0.0.1:3002
 ```
 
 ## Where things live

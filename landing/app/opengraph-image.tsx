@@ -4,6 +4,8 @@ import { meta } from "@/lib/landing-content";
 export const alt = meta.title;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
+// rendered once at build time; required for the static export (npm run export)
+export const dynamic = "force-static";
 
 // Original OG graphic from the mesh motif: two pools, the agent, converging paths.
 export default function OpengraphImage() {
