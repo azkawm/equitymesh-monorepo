@@ -1,0 +1,22 @@
+# Build context for the backend image: source + lockfiles only.
+# Never in the image: keys, databases, logs, build output, git history.
+**/.env
+**/.env.*
+!**/.env.example
+data/
+**/node_modules/
+**/.next/
+**/logs/
+**/coverage/
+**/*.tsbuildinfo
+.git/
+.github/
+.vscode/
+.idea/
+docs/
+deploy/
+hedera/
+
+# contracts: only the deployment files (addresses) are needed at runtime
+contracts/*
+!contracts/deployments/

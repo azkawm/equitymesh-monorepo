@@ -1,0 +1,95 @@
+# EquityMesh backend: price feed, bot (DRY_RUN), indexer and read-only API.
+#
+#   docker compose up -d --build        start / update
+#   docker compose logs -f bot          logs (feed | bot | indexer | api)
+#   docker compose down                 stop
+#
+# Nothing is published to the internet: ports bind to 127.0.0.1 only (Docker bypasses ufw, so a
+# plain "3000:3000" would be public). The host's nginx serves https://api-equitymesh.mooo.com.
+#
+# Host files (never in the image):
+#   contracts/.env                 keys + RPC URLs, mounted read-only (feed, bot, indexer)
+#   ${EQUITYMESH_DATA_DIR:-./data} SQLite databases, feed state, bot cycle log (bot-logs/)
+name: equitymesh
+
+x-service: &service
+  image: equitymesh-backend:latest # built by the feed service's "build: ."; never pulled
+  pull_policy: never
+  init: true
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+x-public-unichain: &public-unichain
+  # the RPC configured in contracts/.env (thyme.sh) rejects sends: "Request exceeds defined limit"
+  UNICHAIN_SEPOLIA_RPC_URL: https://sepolia.unichain.org
+
+services:
+  feed:
+    <<: *service
+    build: .
+    working_dir: /srv/app/feed
+    command: ["tsx", "src/cli.ts", "start"]
+    environment:
+      <<: *public-unichain
+      HOST: 0.0.0.0
+      PORT: "3000"
+    volumes:
+      - ${EQUITYMESH_DATA_DIR:-./data}:/srv/app/data
+      - ./contracts/.env:/srv/app/contracts/.env:ro
+    ports:
+      - "127.0.0.1:3000:3000" # feed admin: SSH tunnel only; /api/v1/prices is public through nginx
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+  bot:
+    <<: *service
+    working_dir: /srv/app/bot
+    command: ["tsx", "src/cli/run.ts"] # no --live: this service can never send a transaction
+    environment:
+      <<: *public-unichain
+      PRICE_API_BASE_URL: http://feed:3000
+      DRY_RUN: "true"
+      MARKET_HOURS: "off"
+    volumes:
+      - ${EQUITYMESH_DATA_DIR:-./data}:/srv/app/data
+      - ${EQUITYMESH_DATA_DIR:-./data}/bot-logs:/srv/app/bot/logs
+      - ./contracts/.env:/srv/app/contracts/.env:ro
+    depends_on:
+      feed: { condition: service_healthy }
+    mem_limit: 512m
+
+  indexer:
+    <<: *service
+    working_dir: /srv/app/indexer
+    command: ["tsx", "src/cli.ts"]
+    environment:
+      # own RPCs for the log scans, so catch-up bursts never eat the Infura quota the bot and feed send through
+      INDEXER_UNICHAIN_SEPOLIA_RPC_URL: https://sepolia.unichain.org
+      INDEXER_SEPOLIA_RPC_URL: https://ethereum-sepolia-rpc.publicnode.com
+    volumes:
+      - ${EQUITYMESH_DATA_DIR:-./data}:/srv/app/data
+      - ./contracts/.env:/srv/app/contracts/.env:ro
+    mem_limit: 512m
+
+  api:
+    <<: *service
+    working_dir: /srv/app/dashboard
+    command: ["next", "start", "-p", "3001", "-H", "0.0.0.0"]
+    volumes:
+      - ${EQUITYMESH_DATA_DIR:-./data}:/srv/app/data # no keys: the API only reads the database
+    ports:
+      - "127.0.0.1:3001:3001"
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
