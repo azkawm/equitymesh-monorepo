@@ -101,16 +101,26 @@ export function GapChart({
   // hollow dry-run rings first, so a filled marker at the same spot shows inside the ring
   const drawOrder = [...markers].sort((p, q) => (p.event === "SIMULATED" ? 0 : 1) - (q.event === "SIMULATED" ? 0 : 1));
 
+  // the line, and a soft fill under each unbroken run of it
   let d = "";
+  let area = "";
   let pen = false;
+  let lastX = 0;
+  const base = (M.top + PLOT_H).toFixed(1);
   for (const p of points) {
     if (p.gapBps === null) {
+      if (pen) area += `L${lastX.toFixed(1)} ${base}Z`;
       pen = false;
       continue;
     }
-    d += `${pen ? "L" : "M"}${x(p.t).toFixed(1)} ${y(p.gapBps).toFixed(1)}`;
+    const px = x(p.t);
+    const py = y(p.gapBps).toFixed(1);
+    d += `${pen ? "L" : "M"}${px.toFixed(1)} ${py}`;
+    area += pen ? `L${px.toFixed(1)} ${py}` : `M${px.toFixed(1)} ${base}L${px.toFixed(1)} ${py}`;
+    lastX = px;
     pen = true;
   }
+  if (pen) area += `L${lastX.toFixed(1)} ${base}Z`;
   const last = [...points].reverse().find((p) => p.gapBps !== null);
   const ticks = ticksFor(domain);
 
@@ -163,7 +173,21 @@ export function GapChart({
             </text>
           ))}
           <line x1={M.left} x2={w - M.right} y1={y(floorBps)} y2={y(floorBps)} stroke={FLOOR} strokeWidth={1} />
-          <path d={d} fill="none" stroke={LINE} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          <defs>
+            <linearGradient id="gap-fill" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stopColor="#55dde0" stopOpacity="0.22" />
+              <stop offset="1" stopColor="#55dde0" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path d={area} fill="url(#gap-fill)" className="fade-in" />
+          <path d={d} pathLength={1} fill="none" stroke={LINE} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" className="draw-in" />
+          {last && last.gapBps !== null ? (
+            <g>
+              {/* the live edge: the newest sample */}
+              <circle cx={x(last.t)} cy={y(last.gapBps)} r={4} fill="#55dde0" className="live-dot" />
+              <circle cx={x(last.t)} cy={y(last.gapBps)} r={3} fill="#55dde0" stroke={SURFACE} strokeWidth={1.5} />
+            </g>
+          ) : null}
           {last && last.gapBps !== null ? (
             <text x={x(last.t) + 8} y={y(last.gapBps) + 3.5} fontSize={10} fill="#f5f5f4" fontFamily="var(--font-mono)">
               {pct(last.gapBps)}
@@ -199,7 +223,7 @@ export function GapChart({
               key={m.cycleId}
               href={`/cycles/${m.cycleId}`}
               aria-label={`${EVENT_STYLE[m.event].label} at ${hhmmss(m.t)} UTC, gap ${pct(m.gapBps)}. Open cycle.`}
-              className="absolute grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-signal"
+              className="pop-in absolute grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-signal"
               style={{ left: x(m.t), top: y(m.gapBps) }}
             >
               <svg width="18" height="18" aria-hidden="true">

@@ -18,6 +18,7 @@ export const metadata: Metadata = { title: "Markets" };
 type Search = Promise<Record<string, string | string[] | undefined>>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || undefined;
 const TRADE_EVENTS: GapEvent[] = ["EXECUTED", "SIMULATED", "PARTIAL"];
+const DEFAULT_WINDOW: Window = "1h";
 
 // One stock at a time: venues now, gap and pool prices over the window, and recent swaps.
 export default async function MarketsPage({ searchParams }: { searchParams: Search }) {
@@ -25,8 +26,9 @@ export default async function MarketsPage({ searchParams }: { searchParams: Sear
   const [status, markets, oracles] = await Promise.all([settle(api.status()), settle(api.markets()), settle(api.oracleLatest())]);
   const tickers = markets.ok ? markets.data.map((m) => m.ticker) : status.ok ? status.data.stocks.map((s) => s.ticker) : [];
   const ticker = tickers.includes(one(sp.ticker) ?? "") ? one(sp.ticker)! : (tickers[0] ?? null);
-  const w: Window = isWindow(one(sp.window)) ? (one(sp.window) as Window) : "24h";
-  const href = (t: string, win: Window) => `/markets?ticker=${t}${win === "24h" ? "" : `&window=${win}`}`;
+  // the last hour by default: the bot answers a gap within seconds, which a 24 h axis squeezes into a few pixels
+  const w: Window = isWindow(one(sp.window)) ? (one(sp.window) as Window) : DEFAULT_WINDOW;
+  const href = (t: string, win: Window) => `/markets?ticker=${t}${win === DEFAULT_WINDOW ? "" : `&window=${win}`}`;
 
   if (!ticker) {
     return (

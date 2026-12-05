@@ -16,7 +16,7 @@ export function PageHeader({ title, children, aside }: { title: string; children
 export function Panel({ title, meta, children, className = "" }: { title: string; meta?: ReactNode; children: ReactNode; className?: string }) {
   return (
     // min-w-0: as a grid item, a panel must be allowed to shrink so wide tables scroll inside it
-    <section className={`min-w-0 rounded-md border border-border bg-surface ${className}`}>
+    <section className={`raised min-w-0 rounded-md border border-border bg-surface ${className}`}>
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2">
         <h2 className="font-mono text-[0.8125rem] font-medium tracking-normal text-muted">{title}</h2>
         {meta}

@@ -14,7 +14,7 @@ export function CycleTable({ cycles, caption }: { cycles: CycleSummary[]; captio
         {cycles.map((c) => {
           const net = c.actualNet ?? c.estimatedNet;
           return (
-            <li key={c.cycleId} className="border-b border-border last:border-b-0">
+            <li key={c.cycleId} className="row-in border-b border-border last:border-b-0">
               <Link href={`/cycles/${c.cycleId}`} className="block px-4 py-3 hover:bg-surface-raised">
                 <span className="flex items-center justify-between gap-3 whitespace-nowrap">
                   <span className="font-mono text-xs text-text tabular">
@@ -53,7 +53,7 @@ export function CycleTable({ cycles, caption }: { cycles: CycleSummary[]; captio
               const net = c.actualNet ?? c.estimatedNet;
               const route = c.buyChainId && c.sellChainId ? `${chainName(c.buyChainId)} → ${chainName(c.sellChainId)}` : null;
               return (
-                <tr key={c.cycleId} className="group border-b border-border last:border-b-0 hover:bg-surface-raised">
+                <tr key={c.cycleId} className="row-in group border-b border-border last:border-b-0 hover:bg-surface-raised">
                   <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular">
                     <Link href={`/cycles/${c.cycleId}`} className="-my-3 inline-flex min-h-11 items-center text-text underline-offset-4 group-hover:underline">
                       {c.startedAt.slice(5, 10)} {timeUtc(c.startedAt)}

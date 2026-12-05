@@ -1,11 +1,12 @@
-// Ranked counts as thin single-hue bars (one series: one color). The count and share are
-// printed on every row, so the bars only carry proportion.
-export function BarList({ rows, total, empty }: { rows: { label: string; count: number }[]; total: number; empty: string }) {
+// Ranked counts as thin bars. The count and share are printed on every row, so the bars only carry
+// proportion. `tone` colors a row by its label (outcomes: what happened matters more than how
+// often nothing did); rows without one use the single series color.
+export function BarList({ rows, total, empty, tone }: { rows: { label: string; count: number }[]; total: number; empty: string; tone?: Record<string, string> }) {
   if (rows.length === 0) return <p className="py-2 text-sm text-muted">{empty}</p>;
   const max = Math.max(1, ...rows.map((r) => r.count));
   return (
     <ul className="space-y-3">
-      {rows.map((r) => (
+      {rows.map((r, i) => (
         <li key={r.label}>
           <div className="flex items-baseline justify-between gap-3 font-mono text-xs">
             <span className="min-w-0 truncate text-text">{r.label}</span>
@@ -14,8 +15,11 @@ export function BarList({ rows, total, empty }: { rows: { label: string; count: 
               <span className="ml-2">{total > 0 ? `${((r.count / total) * 100).toFixed(r.count / total < 0.01 ? 2 : 1)}%` : ""}</span>
             </span>
           </div>
-          <div aria-hidden="true" className="mt-1.5 h-1.5 rounded-full bg-surface-raised">
-            <div className="h-full rounded-full bg-primary/70" style={{ width: `${Math.max((r.count / max) * 100, r.count > 0 ? 1 : 0)}%` }} />
+          <div aria-hidden="true" className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-raised">
+            <div
+              className={`bar-grow h-full rounded-full ${tone?.[r.label] ?? "bg-primary/70"}`}
+              style={{ width: `${Math.max((r.count / max) * 100, r.count > 0 ? 1 : 0)}%`, animationDelay: `${i * 60}ms` }}
+            />
           </div>
         </li>
       ))}
