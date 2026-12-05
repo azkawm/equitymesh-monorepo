@@ -794,7 +794,7 @@ e.g. http://127.0.0.1:3000/api/v1/prices/symbol/NASDAQ/NVDA
 - `npm run price-stub -w bot` serves prices on `127.0.0.1:8787` from a JSON file, for local testing without
   the feed (`PRICE_API_BASE_URL=http://127.0.0.1:8787`).
 
-Only one feed may push prices (it signs with the bot wallet). A bot on a laptop should point
+Only one feed may push prices (it signs with the deployer wallet). A bot on a laptop should point
 `PRICE_API_BASE_URL` at the public API (`https://api-equitymesh.projectdeadwood.my.id`) instead of
 starting a second feed.
 

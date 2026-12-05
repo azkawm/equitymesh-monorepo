@@ -12,43 +12,48 @@ flowchart LR
     NGINX -->|"/api/*"| API
     subgraph DC["docker compose: equitymesh (127.0.0.1 only)"]
         FEED["feed :3000<br/>prices + PriceOracle pushes"]
-        BOT["bot<br/>DRY_RUN"]
+        BOT["bot<br/>DRY_RUN unless ops.env"]
+        NOISE["noise<br/>off unless ops.env"]
         IDX["indexer"]
         API["api :3001<br/>dashboard app /api"]
         DATA[("./data<br/>SQLite, feed state, bot-logs")]
     end
     FEED -->|"http://feed:3000"| BOT
+    FEED -->|"http://feed:3000"| NOISE
+    NOISE -->|"swaps (noise trader wallet)"| CHAINS
     BOT --> DATA
     IDX --> DATA
     FEED --> DATA
     DATA --> API
-    FEED -->|"push prices (bot wallet)"| CHAINS["Base / Unichain / Sepolia"]
+    FEED -->|"push prices (deployer wallet)"| CHAINS["Base / Unichain / Sepolia"]
     IDX -->|"read events"| CHAINS
 ```
 
 | Service | Does | Port | Public |
 |---|---|---|---|
 | `feed` | Team price feed: HTTP prices + pushes to the PriceOracles | 127.0.0.1:3000 | only `/api/v1/prices/*` via nginx; the admin UI is SSH-tunnel only |
-| `bot` | Arbitrage bot, `DRY_RUN=true`, no `--live` flag: cannot send transactions | - | - |
+| `bot` | Arbitrage bot. Sends trades only with `DRY_RUN=false` in `ops.env` (default `DRY_RUN=true`) | - | - |
+| `noise` | Noise trader: random 3.5-4.5% pushes on one pool at a time, so the bot has gaps to trade. Idle unless `NOISE_MODE=live` in `ops.env` | - | - |
 | `indexer` | Pool, hook, router and oracle events into SQLite | - | - |
 | `api` | Dashboard app: operator UI + the read-only API ([`docs/API.md`](../docs/API.md)) | 127.0.0.1:3001 | `/api/*` on the API domain; the whole app on the dashboard domain ([nginx site](nginx/app-equitymesh.projectdeadwood.my.id.conf), GET only) |
 | `landing` | Static landing page in unprivileged nginx (own image, `landing` compose profile) | 127.0.0.1:3002 | everything, via nginx on its own domain |
 
-One image (`equitymesh-backend`, built from the root [`Dockerfile`](../Dockerfile)) runs the four backend services;
+One image (`equitymesh-backend`, built from the root [`Dockerfile`](../Dockerfile)) runs the five backend services;
 the team feed repo is baked in at a pinned commit (`FEED_COMMIT`). Keys are never in the image:
-`contracts/.env` is mounted read-only into feed, bot and indexer only.
+`contracts/.env` is mounted read-only into feed, bot, noise and indexer only.
 
 ## Server layout
 
 ```
 /opt/equitymesh/app/            git clone of this repo (main)
 ├── contracts/.env              keys + RPC URLs (mode 600, never committed)
+├── ops.env                     optional switches: DRY_RUN, NOISE_MODE, NOISE_UNTIL (never committed)
 └── data/                       equitymesh.db, feed-oracle.db, feed-admin.env, bot-logs/cycles.jsonl
 ```
 
 ## First deploy
 
-**Only one feed may run at a time** (it pushes from the bot wallet): stop any other copy first.
+**Only one feed may run at a time** (it pushes from the deployer wallet): stop any other copy first.
 
 ```bash
 # 1. laptop, repo root: keys + data (+ the bot's cycle log) in one archive (never committed), copy, delete
@@ -114,7 +119,7 @@ Not automated, on purpose: nginx / HTTPS changes (need sudo) and live bot trades
 ```bash
 cd /opt/equitymesh/app
 docker compose ps                                  # status + health
-docker compose logs -f --tail 50 bot               # feed | bot | indexer | api
+docker compose logs -f --tail 50 bot               # feed | bot | noise | indexer | api
 docker compose restart feed                        # restart one service
 docker compose down                                # stop everything (data stays in ./data)
 
@@ -133,9 +138,40 @@ ssh -L 3000:127.0.0.1:3000 ubuntu@43.156.213.203    # then open http://localhost
 
 The login is `admin`; the password is in `data/feed-admin.env` on the server.
 
-## Live trade (manual, on purpose)
+## Live bot and noise trader (ops.env)
 
-The `bot` service never trades. One live cycle, run by hand:
+By default nothing sends transactions: [`ops.defaults.env`](ops.defaults.env) (in git) sets
+`DRY_RUN=true` and `NOISE_MODE=off`. To switch on, create `/opt/equitymesh/app/ops.env` (gitignored,
+never touched by deploys); it overrides the defaults for the `bot` and `noise` services:
+
+```bash
+cd /opt/equitymesh/app
+cat > ops.env <<'EOF'
+DRY_RUN=false
+NOISE_MODE=live
+NOISE_UNTIL=2026-12-10T23:59:59+07:00
+EOF
+docker compose up -d bot noise                     # recreates both with the new settings
+docker compose logs -f --tail 20 noise             # one line per push (or skip, with the reason)
+```
+
+- **Noise trader** (`bot/src/cli/noise.ts`): one push at a time, chains in turn. It swaps one random
+  stock's pool to 3.5-4.5% above or below the feed price, from the **noise trader wallet** (never the
+  bot's), then **waits for the bot**: until that stock's gap across chains is below 1%
+  (`NOISE_SETTLE_GAP_BPS`) or 10 min passed (`NOISE_SETTLE_TIMEOUT_SEC`), then pauses 3-10 min and
+  goes to the next chain. So a push never lands on a pool the bot is trading. Targets are relative to
+  the feed price, so pools stay inside that band. It skips a push when
+  gas is above `NOISE_MAX_GAS_GWEI` (0.05), the wallet has < `NOISE_MIN_ETH` (0.002), or it lacks the
+  input token (then it pushes the other way). After `NOISE_UNTIL` it idles. `NOISE_MODE=dry` simulates
+  every push and sends nothing. All settings: `bot/src/noise/config.ts`.
+- **Bot** with `DRY_RUN=false`: trades the gaps on every chain, inside its risk limits (circuit breaker:
+  3 failed cycles in a row or 25 mUSDT daily loss; after that it only monitors). The breaker state lives
+  inside the container, so `docker compose up -d --force-recreate bot` closes it again: check the logs first.
+- **Stop**: delete `ops.env` (or set `DRY_RUN=true` / `NOISE_MODE=off`), then `docker compose up -d bot noise`.
+  Emergency stop: `docker compose stop noise bot`.
+- Don't run `script/PriceShock.s.sol` while `noise` is live: both sign with the noise trader wallet.
+
+One live bot cycle by hand, without `ops.env`:
 
 ```bash
 docker compose run --rm -e DRY_RUN=false bot tsx src/cli/run.ts --once --live
@@ -183,12 +219,12 @@ overrides two of them:
 before resolving`). The RPC failed while the feed was sending, so the feed cannot tell whether the
 transaction went out, and it blocks that chain until a person checks. To clear it:
 
-1. Check the bot wallet has no pending transaction on that chain (`latest` nonce = `pending` nonce):
+1. Check the feed's wallet (the deployer; the bot wallet before 2026-12-05) has no pending transaction on that chain (`latest` nonce = `pending` nonce):
 
    ```bash
    RPC=https://ethereum-sepolia-rpc.publicnode.com   # or https://sepolia.unichain.org / https://sepolia.base.org
    for tag in latest pending; do curl -s $RPC -H 'content-type: application/json' \
-     -d '{"jsonrpc":"2.0","id":1,"method":"eth_getTransactionCount","params":["0xd94C52bC2aBf91984b37A00C00cB77646edc47E0","'$tag'"]}'; echo; done
+     -d '{"jsonrpc":"2.0","id":1,"method":"eth_getTransactionCount","params":["0x247E2A6926d23C827676A4BD8fA0a8F750f01285","'$tag'"]}'; echo; done
    ```
 
 2. Only if they are equal, mark the push as failed; the feed pushes again on its next cycle:

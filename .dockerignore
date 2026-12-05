@@ -3,6 +3,7 @@
 **/.env
 **/.env.*
 !**/.env.example
+ops.env
 data/
 **/node_modules/
 **/.next/

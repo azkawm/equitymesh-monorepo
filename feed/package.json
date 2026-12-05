@@ -11,6 +11,7 @@
     "plan": "tsx src/cli.ts plan",
     "deploy": "tsx src/cli.ts deploy",
     "seed": "tsx src/cli.ts seed",
+    "set-updater": "tsx src/cli.ts set-updater",
     "start": "tsx src/cli.ts start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"

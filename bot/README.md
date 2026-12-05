@@ -91,6 +91,28 @@ STOCK=NVDA SHOCK_TARGET=<feed price> forge script script/PriceShock.s.sol --rpc-
 
 On the server the bot runs in Docker; a one-off live cycle there is in [`../deploy/README.md`](../deploy/README.md).
 
+## Noise trader
+
+`src/cli/noise.ts` makes the gaps automatically, taking turns with the bot (`src/noise/cycle.ts`):
+
+1. swap one random stock's pool on the next chain (Base → Unichain → Sepolia → ...) to 3.5-4.5% above
+   or below the feed price, from the **noise trader wallet** (`NOISE_TRADER_PRIVATE_KEY`; it never
+   loads the bot's key)
+2. wait until the bot closed that stock's gap across chains (< 1%), at most 10 min
+3. pause 3-10 min (random), then the next chain
+
+Targets are relative to the feed price, so pools stay inside that band. Sizes come from the pool's
+liquidity (as in `PriceShock.s.sol`), capped by the hook limits and the wallet's balance.
+
+```shell
+NOISE_MODE=dry npm run noise -- --once      # one simulated push per chain, sends nothing
+NOISE_MODE=live NOISE_UNTIL=2026-12-10T23:59:59+07:00 npm run noise   # sends swaps until then
+```
+
+`NOISE_MODE` defaults to `off` (idle). Other settings (pause, push size, wait for the bot, gas cap, chains, stocks):
+`src/noise/config.ts`. On the server it is the `noise` service, switched on in `ops.env`
+([`../deploy/README.md`](../deploy/README.md)). Don't run `PriceShock.s.sol` while it is live (same wallet).
+
 ## Output
 
 | File | What |

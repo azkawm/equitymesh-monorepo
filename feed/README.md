@@ -37,11 +37,16 @@ it) and on-chain pushes start once chains are added by re-running `feed:seed` af
 | --- | --- | --- |
 | admin | deployer | pause, max age, signer rotation |
 | asset manager | deployer | registers tickers and token addresses (one-off transactions) |
-| updater | **bot** (default; `FEED_UPDATER=noise` to change) | pushes prices |
+| updater | **deployer** (default; `FEED_UPDATER=bot` or `noise` to change) | pushes prices |
 
-With the bot as updater, feed pushes and bot swaps come from one wallet: two processes can pick the
-same nonce, and one transaction then fails. Acceptable for the hackathon; switch to `noise` if a
-trade ever fails with a nonce error.
+Each wallet has exactly one sender: the feed pushes from the deployer, the bot trades from the bot
+wallet and the noise trader swaps from its own. Two processes on one wallet would pick the same nonce
+and one transaction would fail (the feed then marks its push `UNKNOWN` and stops that chain).
+
+The updater role is granted per PriceOracle by the admin (deployer). `npm run feed:set-updater` checks
+it (read-only); `-- --send` grants it where missing (`setUpdater(wallet, true)`, one transaction per
+chain). `feed:start` warns when the wallet is not an updater somewhere. The deployer was added on all
+three chains on 2026-12-05 (the bot wallet, the original updater, is still enabled).
 
 ## Settings
 

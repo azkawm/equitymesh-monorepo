@@ -18,6 +18,7 @@
     "bot": "npm start -w bot",
     "bot:once": "npm run once -w bot",
     "bot:snapshot": "npm run snapshot -w bot",
+    "noise": "npm run noise -w bot",
     "test": "npm test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "contracts:build": "cd contracts && forge build",
@@ -38,6 +39,7 @@
     "feed:plan": "npm run plan -w equitymesh-feed",
     "feed:deploy": "npm run deploy -w equitymesh-feed --",
     "feed:seed": "npm run seed -w equitymesh-feed",
+    "feed:set-updater": "npm run set-updater -w equitymesh-feed --",
     "feed:start": "npm run start -w equitymesh-feed"
   },
   "overrides": {

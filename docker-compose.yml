@@ -1,14 +1,14 @@
-# EquityMesh backend: price feed, bot (DRY_RUN), indexer and read-only API.
+# EquityMesh backend: price feed, bot, noise trader, indexer and read-only API.
 #
 #   docker compose up -d --build        start / update
-#   docker compose logs -f bot          logs (feed | bot | indexer | api)
+#   docker compose logs -f bot          logs (feed | bot | noise | indexer | api)
 #   docker compose down                 stop
 #
 # Nothing is published to the internet: ports bind to 127.0.0.1 only (Docker bypasses ufw, so a
 # plain "3000:3000" would be public). The host's nginx serves https://api-equitymesh.projectdeadwood.my.id.
 #
 # Resources (cpus / memory):
-#   feed 0.20 / 384 MB, bot 0.30 / 512 MB, indexer 0.20 / 512 MB  (the backend workers)
+#   feed 0.20 / 384 MB, bot 0.30 / 512 MB, noise 0.20 / 384 MB, indexer 0.20 / 512 MB  (the backend workers)
 #   api (dashboard UI + read-only API) 1.0 / 2 GB
 #   landing (static site, opt-in profile) 1.0 / 2 GB
 # Ceilings, not reservations: measured use is far lower (~460 MB for the backend in total).
@@ -17,8 +17,16 @@
 # alone (the server deploys the backend image only):
 #   docker compose --profile landing up -d --build landing    -> http://127.0.0.1:3002
 #
+# Operating switches for the bot and the noise trader (deploys never change them):
+#   deploy/ops.defaults.env        in git, always loaded: DRY_RUN=true, NOISE_MODE=off (nothing is sent)
+#   ./ops.env                      optional, server only (gitignored), overrides the defaults, e.g.
+#                                    DRY_RUN=false                              the bot sends trades
+#                                    NOISE_MODE=live                            the noise trader sends swaps
+#                                    NOISE_UNTIL=2026-12-10T23:59:59+07:00      ... until then (required for live)
+#                                  apply with: docker compose up -d bot noise
+#
 # Host files (never in the image):
-#   contracts/.env                 keys + RPC URLs, mounted read-only (feed, bot, indexer)
+#   contracts/.env                 keys + RPC URLs, mounted read-only (feed, bot, noise, indexer)
 #   ${EQUITYMESH_DATA_DIR:-./data} SQLite databases, feed state, bot cycle log (bot-logs/)
 name: equitymesh
 
@@ -32,6 +40,11 @@ x-service: &service
   logging:
     driver: json-file
     options: { max-size: "10m", max-file: "3" }
+
+x-ops-env: &ops-env
+  - path: deploy/ops.defaults.env
+  - path: ops.env
+    required: false
 
 x-public-unichain: &public-unichain
   # the RPC configured in contracts/.env (thyme.sh) rejects sends: "Request exceeds defined limit"
@@ -64,11 +77,12 @@ services:
   bot:
     <<: *service
     working_dir: /srv/app/bot
-    command: ["tsx", "src/cli/run.ts"] # no --live: this service can never send a transaction
+    # --live sends only together with DRY_RUN=false, which only ./ops.env can set (default DRY_RUN=true)
+    command: ["tsx", "src/cli/run.ts", "--live"]
+    env_file: *ops-env
     environment:
       <<: *public-unichain
       PRICE_API_BASE_URL: http://feed:3000
-      DRY_RUN: "true"
       MARKET_HOURS: "off"
     volumes:
       - ${EQUITYMESH_DATA_DIR:-./data}:/srv/app/data
@@ -78,6 +92,24 @@ services:
       feed: { condition: service_healthy }
     cpus: 0.30
     mem_limit: 512m
+
+  noise:
+    # gives the bot gaps to trade: one random 3.5-4.5% push at a time, chains in turn, each followed by a wait
+    # until the bot closed the gap. Noise trader wallet only. NOISE_MODE=off (default) = idle. See bot/src/cli/noise.ts.
+    <<: *service
+    working_dir: /srv/app/bot
+    command: ["tsx", "src/cli/noise.ts"]
+    env_file: *ops-env
+    environment:
+      <<: *public-unichain
+      SEPOLIA_RPC_URL: https://ethereum-sepolia-rpc.publicnode.com # keeps the Infura quota for the bot and the feed
+      PRICE_API_BASE_URL: http://feed:3000
+    volumes:
+      - ./contracts/.env:/srv/app/contracts/.env:ro
+    depends_on:
+      feed: { condition: service_healthy }
+    cpus: 0.20
+    mem_limit: 384m
 
   indexer:
     <<: *service
