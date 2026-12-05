@@ -7,15 +7,18 @@ import { OutcomeBadge } from "@/components/ui/outcome-badge";
 import { PageHeader, Panel } from "@/components/ui/page-header";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import { api } from "@/lib/api/client";
-import { bps, dateTimeUtc, ms, priceE8, quote, units } from "@/lib/format";
+import { bps, ms, priceE8, quote, units } from "@/lib/format";
+import { cycleHeading, cycleTabTitle } from "@/lib/cycle-title";
 import { chainName, txUrl } from "@/lib/server/chains";
 import type { Costs } from "@/lib/types/cycle-record";
 
 type Params = Promise<{ cycleId: string }>;
 
+// same request as the page: api.cycle() is fetched once (React cache in lib/api/client.ts)
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { cycleId } = await params;
-  return { title: `Cycle ${cycleId}` };
+  const c = await api.cycle(cycleId).catch(() => null);
+  return { title: c ? cycleTabTitle(c.startedAt) : "Cycle not found" };
 }
 
 // gas is fractions of a cent on L2s, so those rows show 4 decimals instead of 2
@@ -49,7 +52,7 @@ export default async function CycleDetailPage({ params }: { params: Params }) {
       </Link>
 
       <PageHeader
-        title={`Cycle ${c.cycleId}`}
+        title={cycleHeading(c.startedAt)}
         aside={
           <div className="flex flex-col items-start gap-1 sm:items-end">
             <OutcomeBadge outcome={c.outcome} />
@@ -58,8 +61,12 @@ export default async function CycleDetailPage({ params }: { params: Params }) {
         }
       >
         <p className="font-mono text-sm">
-          {c.ticker ?? "No stock"} · {c.mode === "LIVE" ? "Live" : "Dry run"} · {c.strategy.id} · {dateTimeUtc(c.startedAt)}
+          {c.ticker ?? "All stocks"} · {c.mode === "LIVE" ? "Live" : "Dry run"} · {c.strategy.id}
           {c.session ? ` · NY ${c.session.nyTime}, market ${c.session.state.toLowerCase()}` : ""}
+        </p>
+        {/* the full id is what logs and the API use: one click selects it for copying */}
+        <p className="mt-1 font-mono text-xs text-muted">
+          ID <span className="select-all break-all">{c.cycleId}</span>
         </p>
       </PageHeader>
 

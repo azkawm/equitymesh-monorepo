@@ -3,6 +3,7 @@ import { ticksFor } from "../components/charts/axis";
 import { api, ApiError, apiBase } from "../lib/api/client";
 import type { CycleSummary, Health, IndexerStatus, MarketLatest, OracleLatest, Status } from "../lib/api/types";
 import { needsAttention } from "../lib/attention";
+import { cycleHeading, cycleTabTitle } from "../lib/cycle-title";
 import { ago, bps, units, usdt } from "../lib/format";
 
 const NOW = Date.parse("2026-12-05T12:00:00.000Z");
@@ -119,5 +120,12 @@ describe("axis", () => {
     const from = Date.parse("2026-12-05T10:00:00Z");
     expect(ticksFor([from, from + 3_600_000]).map((t) => new Date(t).toISOString().slice(11, 16))).toEqual(["10:00", "10:15", "10:30", "10:45", "11:00"]);
     expect(ticksFor([from, from + 86_400_000])).toHaveLength(4);
+  });
+});
+
+describe("cycle names", () => {
+  it("names a cycle by when it ran", () => {
+    expect(cycleHeading("2026-12-05T13:31:17.771Z")).toBe("Dec 5, 2026 · 13:31:17 UTC");
+    expect(cycleTabTitle("2026-12-04T18:21:39.188Z")).toBe("Cycle Dec 4 18:21:39 UTC");
   });
 });
