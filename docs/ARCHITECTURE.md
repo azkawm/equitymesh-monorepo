@@ -340,7 +340,8 @@ The off-chain bot's log format, failed-leg policy and strategy interface are spe
 | Monitor, baseline strategy, risk engine, executor, logger | 🧪 Tested | `contracts/test/fork/ForkArbBase.sol`: the full cycle runs against forks of the real testnets |
 | Same components as a long-running TypeScript service (viem): monitor, `baseline-v1`, risk engine, executor (simulate, send both legs, one retry), circuit breaker, `cycles.jsonl`, scheduler | ✅ Live | `bot/` (83 unit tests); first live trade on 2026-11-30, see §3.5 |
 | AI strategy agent (option A: context-aware go / wait) | 🛠️ Planned | Same strategy slot, shadow mode first; measured against the baseline on the same logs |
-| Dashboard | 🛠️ Planned | Reads `bot/logs/cycles.jsonl` and the hook/router events |
+| Operator dashboard (Overview, Markets, Trades, Cycles, Inventory) | ✅ Built, not public yet | `dashboard/`: one Next.js app serving the read-only API (`/api/*`, see [`API.md`](API.md)) over the SQLite database the bot and indexer write, and the UI that reads it; refreshes live from `/api/events` |
+| Landing page | ✅ Built, not public yet | `landing/`: static Next.js export served by nginx (Docker profile `landing`); its live panel reads bot status from the public API in the browser |
 | Noise trader / price shock | ✅ Live | `contracts/script/PriceShock.s.sol` |
 | Oracle refresh (heartbeat) | ✅ Live | `contracts/script/RefreshOracle.s.sol`; only needed with `PRICE_SOURCE=onchain` (forks, rehearsals), where the risk engine rejects oracles older than 1 h |
 | Reference price from the TorontoX MTLA API | ✅ Live | `bot/src/price/torontox.ts`: the bot reads the API (5-minute SMA, IDR) every cycle; fails closed with `PRICE_SOURCE_ERROR`. An on-chain feeder was considered and not built: no contract reads the price |

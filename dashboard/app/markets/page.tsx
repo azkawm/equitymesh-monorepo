@@ -1,6 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ChartTable } from "@/components/charts/chart-table";
 import { GapChart, GapLegend, type GapEvent, type GapMarker } from "@/components/charts/gap-chart";
 import { PriceChart } from "@/components/charts/price-chart";
 import { PageHeader, Panel } from "@/components/ui/page-header";
@@ -240,6 +241,40 @@ export default async function MarketsPage({ searchParams }: { searchParams: Sear
               Sampled from every indexed pool, including chains the bot is not trading. Markers are the bot&apos;s cycles for {ticker} and sit at the gap the bot saw;
               select one to open it.
             </p>
+            <ChartTable
+              summary={`Show as a Table (${gap.data.items.length} samples)`}
+              caption={`${ticker} cross-chain gap per ${gap.data.interval} sample, newest first`}
+              columns={[{ label: "Time (UTC)" }, { label: "Gap", numeric: true }, { label: "Cheapest" }, { label: "Richest" }]}
+              rows={[...gap.data.items].reverse().map((g) => ({
+                key: g.t,
+                cells: [
+                  `${g.t.slice(5, 10)} ${g.t.slice(11, 16)}`,
+                  bps(g.gapBps),
+                  g.gapBps ? chainName(g.cheapestChainId) : "level",
+                  g.gapBps ? chainName(g.richestChainId) : "level",
+                ],
+              }))}
+            />
+            {markers.length > 0 ? (
+              <ChartTable
+                summary={`Show the Marked Cycles (${markers.length})`}
+                caption={`The bot's ${ticker} cycles marked on the chart, newest first`}
+                columns={[{ label: "Time (UTC)" }, { label: "Outcome" }, { label: "Gap", numeric: true }, { label: "Cycle" }]}
+                rows={[...markers]
+                  .sort((x, y) => y.t - x.t)
+                  .map((m) => ({
+                    key: m.cycleId,
+                    cells: [
+                      new Date(m.t).toISOString().slice(5, 19).replace("T", " "),
+                      m.event.toLowerCase(),
+                      bps(m.gapBps),
+                      <Link key="l" href={`/cycles/${m.cycleId}`} className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline">
+                        Open
+                      </Link>,
+                    ],
+                  }))}
+              />
+            ) : null}
           </div>
         )}
       </Panel>
@@ -258,6 +293,12 @@ export default async function MarketsPage({ searchParams }: { searchParams: Sear
               reference={reference?.ok ? reference.data.items.map((r) => ({ t: Date.parse(r.observedAt), price: Number(r.priceE8) / 1e8 })) : []}
             />
             {reference && !reference.ok ? <p className="mt-2 text-xs text-warning">Reference price unavailable: {reference.error}</p> : null}
+            <ChartTable
+              summary={`Show as a Table (${pools.data.chains[0]?.candles.length ?? 0} closes)`}
+              caption={`${ticker} pool close per chain and the reference price, per ${pools.data.interval}, newest first`}
+              columns={[{ label: "Time (UTC)" }, ...pools.data.chains.map((c) => ({ label: c.name, numeric: true })), { label: "Reference", numeric: true }]}
+              rows={priceRows(pools.data.chains, reference?.ok ? reference.data.items : [])}
+            />
           </div>
         )}
       </Panel>
@@ -268,52 +309,99 @@ export default async function MarketsPage({ searchParams }: { searchParams: Sear
         ) : swaps.data.items.length === 0 ? (
           <p className="px-5 py-6 text-sm text-muted">No swaps on the {ticker} pools yet.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[44rem] text-left text-sm">
-              <caption className="sr-only">Latest swaps on the {ticker} pools</caption>
-              <thead>
-                <tr className="border-b border-border font-mono text-xs text-muted">
-                  <th scope="col" className="px-4 py-2.5 font-normal">Time</th>
-                  <th scope="col" className="px-4 py-2.5 font-normal">Chain</th>
-                  <th scope="col" className="px-4 py-2.5 font-normal">Trader</th>
-                  <th scope="col" className="px-4 py-2.5 font-normal">Side</th>
-                  <th scope="col" className="px-4 py-2.5 text-right font-normal">Amount</th>
-                  <th scope="col" className="px-4 py-2.5 text-right font-normal">Price</th>
-                  <th scope="col" className="px-4 py-2.5 text-right font-normal">Tx</th>
-                </tr>
-              </thead>
-              <tbody>
-                {swaps.data.items.map((s) => (
-                  <tr key={`${s.chainId}-${s.txHash}-${s.logIndex}`} className="border-b border-border last:border-b-0">
-                    <td className="whitespace-nowrap px-4 py-2.5 font-mono text-xs tabular">
+          <>
+            {/* below md: one block per swap instead of a seven-column scroller */}
+            <ul aria-label={`Latest swaps on the ${ticker} pools`} className="md:hidden">
+              {swaps.data.items.map((s) => (
+                <li key={`${s.chainId}-${s.txHash}-${s.logIndex}`} className="border-b border-border px-4 py-3 last:border-b-0">
+                  <p className="flex items-center justify-between gap-3 whitespace-nowrap font-mono text-xs tabular">
+                    <span>
                       {s.time.slice(5, 10)} {timeUtc(s.time)}
-                    </td>
-                    <td className="px-4 py-2.5">{s.chainName}</td>
-                    <td className="px-4 py-2.5 font-mono text-xs">{s.traderLabel === "bot" ? <span className="text-signal">bot</span> : s.traderLabel === "noise" ? "noise trader" : "other"}</td>
-                    <td className="px-4 py-2.5 font-mono text-xs">{s.side === "BUY" ? "buy" : "sell"}</td>
-                    <td className="px-4 py-2.5 text-right font-mono text-xs tabular">
+                    </span>
+                    <span className="font-sans text-sm">{s.chainName}</span>
+                  </p>
+                  <p className="mt-1 flex flex-wrap gap-x-3 font-mono text-xs text-muted tabular">
+                    <span>{s.traderLabel === "bot" ? <span className="text-signal">bot</span> : s.traderLabel === "noise" ? "noise trader" : "other"}</span>
+                    <span>{s.side === "BUY" ? "buy" : "sell"}</span>
+                    <span className="text-text">
                       {units(s.stockAmount, STOCK_DECIMALS, 4)} {ticker}
-                      <span className="block text-muted">{usdt(s.quoteAmount)}</span>
-                    </td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular">{priceE8(s.priceE8)}</td>
-                    <td className="px-4 py-2.5 text-right font-mono text-xs">
-                      {s.explorerUrl ? (
-                        <a href={s.explorerUrl} title={s.txHash} className="relative inline-flex min-h-11 items-center gap-1 text-primary underline-offset-4 hover:underline">
-                          {shortHex(s.txHash)}
-                          <ArrowUpRight aria-hidden="true" size={12} />
-                          <span className="sr-only"> (opens block explorer)</span>
-                        </a>
-                      ) : (
-                        shortHex(s.txHash)
-                      )}
-                    </td>
+                    </span>
+                    <span>{usdt(s.quoteAmount)}</span>
+                    <span>at {priceE8(s.priceE8)}</span>
+                  </p>
+                  {s.explorerUrl ? (
+                    <a href={s.explorerUrl} title={s.txHash} className="relative inline-flex min-h-11 items-center gap-1 font-mono text-xs text-primary underline-offset-4 hover:underline">
+                      {shortHex(s.txHash)}
+                      <ArrowUpRight aria-hidden="true" size={12} />
+                      <span className="sr-only"> (opens block explorer)</span>
+                    </a>
+                  ) : (
+                    <p className="mt-1 font-mono text-xs text-muted">{shortHex(s.txHash)}</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[44rem] text-left text-sm">
+                <caption className="sr-only">Latest swaps on the {ticker} pools</caption>
+                <thead>
+                  <tr className="border-b border-border font-mono text-xs text-muted">
+                    <th scope="col" className="px-4 py-2.5 font-normal">Time</th>
+                    <th scope="col" className="px-4 py-2.5 font-normal">Chain</th>
+                    <th scope="col" className="px-4 py-2.5 font-normal">Trader</th>
+                    <th scope="col" className="px-4 py-2.5 font-normal">Side</th>
+                    <th scope="col" className="px-4 py-2.5 text-right font-normal">Amount</th>
+                    <th scope="col" className="px-4 py-2.5 text-right font-normal">Price</th>
+                    <th scope="col" className="px-4 py-2.5 text-right font-normal">Tx</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {swaps.data.items.map((s) => (
+                    <tr key={`${s.chainId}-${s.txHash}-${s.logIndex}`} className="border-b border-border last:border-b-0">
+                      <td className="whitespace-nowrap px-4 py-2.5 font-mono text-xs tabular">
+                        {s.time.slice(5, 10)} {timeUtc(s.time)}
+                      </td>
+                      <td className="px-4 py-2.5">{s.chainName}</td>
+                      <td className="px-4 py-2.5 font-mono text-xs">{s.traderLabel === "bot" ? <span className="text-signal">bot</span> : s.traderLabel === "noise" ? "noise trader" : "other"}</td>
+                      <td className="px-4 py-2.5 font-mono text-xs">{s.side === "BUY" ? "buy" : "sell"}</td>
+                      <td className="px-4 py-2.5 text-right font-mono text-xs tabular">
+                        {units(s.stockAmount, STOCK_DECIMALS, 4)} {ticker}
+                        <span className="block text-muted">{usdt(s.quoteAmount)}</span>
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-mono tabular">{priceE8(s.priceE8)}</td>
+                      <td className="px-4 py-2.5 text-right font-mono text-xs">
+                        {s.explorerUrl ? (
+                          <a href={s.explorerUrl} title={s.txHash} className="relative inline-flex min-h-11 items-center gap-1 text-primary underline-offset-4 hover:underline">
+                            {shortHex(s.txHash)}
+                            <ArrowUpRight aria-hidden="true" size={12} />
+                            <span className="sr-only"> (opens block explorer)</span>
+                          </a>
+                        ) : (
+                          shortHex(s.txHash)
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </Panel>
     </div>
   );
+}
+
+// One row per candle time: each chain's close then, and the latest reference observed by then.
+function priceRows(chains: { chainId: number; candles: { t: string; close: string }[] }[], reference: { observedAt: string; priceE8: string }[]) {
+  const times = [...new Set(chains.flatMap((c) => c.candles.map((k) => k.t)))].sort().reverse();
+  const close = new Map(chains.map((c) => [c.chainId, new Map(c.candles.map((k) => [k.t, k.close]))]));
+  const refs = [...reference].sort((x, y) => x.observedAt.localeCompare(y.observedAt));
+  return times.map((t) => {
+    const ref = refs.findLast((r) => r.observedAt <= t);
+    return {
+      key: t,
+      cells: [`${t.slice(5, 10)} ${t.slice(11, 16)}`, ...chains.map((c) => priceE8(close.get(c.chainId)?.get(t) ?? null)), priceE8(ref?.priceE8 ?? null)],
+    };
+  });
 }

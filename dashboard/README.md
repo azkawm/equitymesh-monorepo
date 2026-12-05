@@ -48,6 +48,9 @@ Hand-built SVG, no chart library (`components/charts/`).
 - **Gap over time** answers "did the bot act when the gap was wide?". The line is neutral gray; event markers use status colors plus a distinct shape each (dot, ring, cross, triangle), so color is never the only cue. Markers link to their cycle; hover or the arrow keys read the series.
 - **Pool price by chain** draws each chain's 5-minute closes in its own color (validated with the dataviz palette script against the panel surface) and the reference as a thinner stepped line, named in the legend and the tooltip.
 - **Price ladder** (cycle detail) puts the venue prices and the reference on one axis, with the traded pair in blue.
+- **Table view**: each Markets chart has a "Show as a Table" disclosure (`chart-table.tsx`, a native `<details>`) listing every sample newest first, and the gap chart's marked cycles with links; the price ladder's table is the venue list under it.
+
+On phones, wide tables become one block or two-line row per item (cycle log, venues, swaps, per stock, indexer) rather than scrolling sideways.
 
 ## Notes
 
