@@ -54,14 +54,16 @@ npm run feed:plan                      # read-only check of the feed setup
 docker compose up -d --build           # the whole backend locally
 ```
 
-## Live backend
+## Live deployment
 
+- Landing page: **https://equitymesh.projectdeadwood.my.id** (static `landing` container, deployed by
+  [.github/workflows/landing.yml](.github/workflows/landing.yml) on every landing change, with rollback)
 - Public, read-only API: **https://api-equitymesh.projectdeadwood.my.id**
   - `/api/*`: bot status, cycles, swaps, prices, health (see [docs/API.md](docs/API.md))
   - `/api/v1/prices/symbol/NASDAQ/<TICKER>`: live feed prices
   - GET only, CORS `*`, rate limited; everything else returns 404 (the feed admin API is private)
-- Runs as Docker Compose (`feed`, `bot`, `indexer`, `api`) on one shared server, capped at
-  1 CPU core and 2 GB RAM. The bot runs in **DRY_RUN** there.
+- Runs as Docker Compose (`feed`, `bot`, `indexer`, `api`, `landing`) on one shared server, with CPU / memory
+  limits per service in `docker-compose.yml` (`api` and `landing` 1 CPU / 2 GB each). The bot runs in **DRY_RUN** there.
 - **CI/CD** ([.github/workflows/backend.yml](.github/workflows/backend.yml)): every push to `main`
   that touches the backend runs typecheck + tests, builds `ghcr.io/azkawm/equitymesh-backend:<sha>`,
   and deploys it over SSH with health checks and **automatic rollback**. Docs-only changes do not deploy.
@@ -103,7 +105,8 @@ docker compose up -d --build           # the whole backend locally
 ## Open work
 
 - Hedera deploy (needs ~350 HBAR on the deployer account), then add chain 296 to the dashboard
-- Frontend hosting (landing + dashboard)
+- Public dashboard URL (the UI already runs inside the `api` container; it needs a domain + nginx site),
+  then rebuild the landing with `NEXT_PUBLIC_APP_URL`
 - A more reliable Unichain Sepolia RPC
 - Refresh [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the feed, Docker and CI/CD
 - Hackathon submission write-up

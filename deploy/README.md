@@ -1,7 +1,8 @@
-# Deploy: backend on Docker
+# Deploy: server (Docker)
 
-The backend (price feed, bot, indexer, read-only API) runs as one Docker Compose project on a
-Linux server, behind the server's nginx. Public endpoint: **https://api-equitymesh.projectdeadwood.my.id**.
+The backend (price feed, bot, indexer, read-only API) and the landing page run as one Docker Compose project
+on a Linux server, behind the server's nginx. Public endpoints:
+**https://api-equitymesh.projectdeadwood.my.id** (API) and **https://equitymesh.projectdeadwood.my.id** (landing page).
 
 ```mermaid
 flowchart LR
@@ -30,8 +31,9 @@ flowchart LR
 | `bot` | Arbitrage bot, `DRY_RUN=true`, no `--live` flag: cannot send transactions | - | - |
 | `indexer` | Pool, hook, router and oracle events into SQLite | - | - |
 | `api` | Dashboard app serving the read-only API ([`docs/API.md`](../docs/API.md)) | 127.0.0.1:3001 | `/api/*` via nginx |
+| `landing` | Static landing page in unprivileged nginx (own image, `landing` compose profile) | 127.0.0.1:3002 | everything, via nginx on its own domain |
 
-One image (`equitymesh-backend`, built from the root [`Dockerfile`](../Dockerfile)) runs all four;
+One image (`equitymesh-backend`, built from the root [`Dockerfile`](../Dockerfile)) runs the four backend services;
 the team feed repo is baked in at a pinned commit (`FEED_COMMIT`). Keys are never in the image:
 `contracts/.env` is mounted read-only into feed, bot and indexer only.
 
@@ -138,12 +140,31 @@ The `bot` service never trades. One live cycle, run by hand:
 docker compose run --rm -e DRY_RUN=false bot tsx src/cli/run.ts --once --live
 ```
 
+## Landing page
+
+Static export of `landing/` ([`landing/Dockerfile`](../landing/Dockerfile)), served on
+https://equitymesh.projectdeadwood.my.id ([nginx site](nginx/equitymesh.projectdeadwood.my.id.conf), GET only).
+It sits behind the `landing` compose profile, so a backend deploy never touches it.
+
+**Automatic:** every push to `main` that touches `landing/` runs
+[`.github/workflows/landing.yml`](../.github/workflows/landing.yml): lint + typecheck + tests, build the image
+with the public URLs baked in, push `ghcr.io/azkawm/equitymesh-landing:<commit>`, then the same deploy key runs
+`deploy-landing <commit>` ([`deploy.sh`](deploy.sh)): pull, tag as `equitymesh-landing:latest` (the old one
+stays as `:previous`), recreate, wait for the container + public 200, **roll back** to `:previous` on failure.
+The git checkout is not moved. "Launch App" points to the repo variable `LANDING_APP_URL` (unset = "Coming soon");
+after changing it, run the workflow by hand (Actions → landing → Run workflow).
+
+The GHCR package `equitymesh-landing` must be **public**, like the backend's.
+
+By hand on the server (same as CI): `/opt/equitymesh/bin/deploy deploy-landing <sha of a main commit>`.
+
 ## Check
 
 ```bash
 curl -s https://api-equitymesh.projectdeadwood.my.id/api/health
 curl -s https://api-equitymesh.projectdeadwood.my.id/api/v1/prices/symbol/NASDAQ/NVDA
 curl -s https://api-equitymesh.projectdeadwood.my.id/api/prices/oracle
+curl -sI https://equitymesh.projectdeadwood.my.id | head -1
 ```
 
 ## Troubleshooting
@@ -189,8 +210,9 @@ EQUITYMESH_DATA_DIR=/path/to/data-copy docker compose up -d --build
 ## Remove
 
 ```bash
-docker compose down --rmi local
+docker compose --profile landing down --rmi local
 sudo rm /etc/nginx/sites-enabled/api-equitymesh.projectdeadwood.my.id.conf /etc/nginx/sites-available/api-equitymesh.projectdeadwood.my.id.conf
 sudo nginx -t && sudo systemctl reload nginx
 sudo certbot delete --cert-name api-equitymesh.projectdeadwood.my.id
+# landing: the same three steps with equitymesh.projectdeadwood.my.id
 ```
