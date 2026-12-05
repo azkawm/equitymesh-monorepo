@@ -97,11 +97,17 @@ export function needsAttention(i: {
       venueErrors.set(key, entry);
     }
   }
-  for (const v of venueErrors.values()) {
+  // the bot reads each venue through its own RPC (contracts/.env); the indexer uses separate ones,
+  // so a healthy indexer on the same chain means the chain is fine and the bot's RPC is the problem
+  for (const [key, v] of venueErrors) {
+    const chainId = Number(key.split("|")[0]);
+    const indexed = i.indexer?.chains.find((c) => c.chainId === chainId)?.alive === true;
     items.push({
       level: "warning",
-      title: `${v.chain} unreadable`,
-      detail: `The bot could not read ${v.chain} for ${v.tickers.join(", ")} (${v.message}), so it trades only on the other venues.`,
+      title: `Bot can't reach ${v.chain}`,
+      detail:
+        `The bot's RPC requests to ${v.chain} fail (${v.message.replace(/\.$/, "")}), so it leaves ${v.chain} out and compares only the other venues for ${v.tickers.join(", ")}.` +
+        (indexed ? ` The chain itself is fine: the indexer still reads it through its own RPC. Check the bot's ${v.chain} RPC URL.` : ""),
       cycleId: v.cycleId,
     });
   }

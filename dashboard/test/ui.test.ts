@@ -52,8 +52,12 @@ describe("needsAttention", () => {
       ({ ticker, cycleId: "c1", updatedAt: "", view: { priceError: null, errors: [{ chainId: 11155111, name: "Sepolia", message: "HTTP request failed." }] } }) as unknown as MarketLatest;
     const items = needsAttention({ ...quiet, markets: [failing("AAPL"), failing("NVDA")] });
     expect(items).toHaveLength(1);
-    expect(items[0].title).toBe("Sepolia unreadable");
-    expect(items[0].detail).toContain("AAPL, NVDA");
+    expect(items[0].title).toBe("Bot can't reach Sepolia");
+    expect(items[0].detail).toContain("fail (HTTP request failed), so it leaves Sepolia out and compares only the other venues for AAPL, NVDA.");
+    // no indexer data for Sepolia here: do not claim the chain is fine
+    expect(items[0].detail).not.toContain("indexer");
+    const indexed = { ...indexer(true), chains: [{ ...indexer(true).chains[0], chainId: 11155111, name: "Sepolia" }] };
+    expect(needsAttention({ ...quiet, indexer: indexed, markets: [failing("NVDA")] })[0].detail).toContain("The chain itself is fine: the indexer still reads it");
   });
 
   it("reports a stale price oracle once per chain, with its freshest update", () => {

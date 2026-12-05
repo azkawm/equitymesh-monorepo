@@ -167,7 +167,10 @@ export default async function MarketsPage({ searchParams }: { searchParams: Sear
               <ul className="border-t border-border px-5 py-3 text-sm text-warning">
                 {view.errors.map((e, i) => (
                   <li key={i}>
-                    {e.name}: {e.message}
+                    Bot can&apos;t reach {e.name} ({e.message.replace(/\.$/, "")}), so it left this venue out of the cycle.
+                    {pools.ok && pools.data.chains.some((c) => c.chainId === e.chainId)
+                      ? " The chain is still indexed: its pool price below comes from the indexer's own RPC."
+                      : null}
                   </li>
                 ))}
               </ul>
