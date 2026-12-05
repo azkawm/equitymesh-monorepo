@@ -23,7 +23,8 @@
 #                                    DRY_RUN=false                              the bot sends trades
 #                                    NOISE_MODE=live                            the noise trader sends swaps
 #                                    NOISE_UNTIL=2026-12-10T23:59:59+07:00      ... until then (required for live)
-#                                  apply with: docker compose up -d bot noise
+#                                    CONTROL_TOKEN=<24+ random characters>      switches on POST /api/control
+#                                  apply with: docker compose up -d bot noise api
 #
 # Host files (never in the image):
 #   contracts/.env                 keys + RPC URLs, mounted read-only (feed, bot, noise, indexer)
@@ -87,6 +88,7 @@ services:
       <<: *public-rpcs
       PRICE_API_BASE_URL: http://feed:3000
       MARKET_HOURS: "off"
+      CONTROL_API_URL: http://api:3001 # for: docker compose exec bot tsx src/cli/control.ts show
     volumes:
       - ${EQUITYMESH_DATA_DIR:-./data}:/srv/app/data
       - ${EQUITYMESH_DATA_DIR:-./data}/bot-logs:/srv/app/bot/logs
@@ -131,8 +133,12 @@ services:
     <<: *service
     working_dir: /srv/app/dashboard
     command: ["next", "start", "-p", "3001", "-H", "0.0.0.0"]
+    # ops.env may hold CONTROL_TOKEN: with it, POST /api/control (docs/CONTROL_API.md) can change the bot's
+    # control settings. nginx passes GET only, so that POST works from this server alone. Unset = off.
+    env_file: *ops-env
     volumes:
-      - ${EQUITYMESH_DATA_DIR:-./data}:/srv/app/data # no keys: the API only reads the database
+      # no wallet keys here: the API reads the database, and writes only the control settings tables
+      - ${EQUITYMESH_DATA_DIR:-./data}:/srv/app/data
     ports:
       - "127.0.0.1:3001:3001"
     cpus: 1.0

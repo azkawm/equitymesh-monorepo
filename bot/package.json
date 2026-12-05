@@ -12,6 +12,7 @@
     "once": "tsx src/cli/run.ts --once",
     "snapshot": "tsx src/cli/snapshot.ts",
     "noise": "tsx src/cli/noise.ts",
+    "control": "tsx src/cli/control.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "price-stub": "tsx src/cli/priceStub.ts"

@@ -78,6 +78,21 @@ async function main() {
 
   await recoverInterruptedCycle(strategy.id, mode, config.assets, db);
 
+  // operator / AI control (docs/CONTROL_API.md): printed only when it changes
+  const controlScope = { chainIds: config.chains.map((c) => c.chainId), tickers: config.markets.map((m) => m.ticker) };
+  let lastControl = "";
+  function announceControl(control: Awaited<ReturnType<NonNullable<typeof db>["control"]>>) {
+    const parts: string[] = [];
+    if (control) {
+      for (const s of control.skippedChains) parts.push(`${config.chains.find((c) => c.chainId === s.chainId)?.name ?? s.chainId} ${s.why}`);
+      for (const [t, v] of Object.entries(control.minNetProfit)) if (v !== config.env.MIN_NET_PROFIT) parts.push(`${t} min net ${v}`);
+      parts.push(...control.ignored);
+    }
+    const line = parts.join("; ");
+    if (line !== lastControl) console.log(`  control: ${line || "none (bot defaults)"}`);
+    lastControl = line;
+  }
+
   // Scheduler: no overlapping cycles; next tick is CYCLE_INTERVAL_SEC after the previous START.
   let stopping = false;
   let wake: (() => void) | null = null;
@@ -113,7 +128,9 @@ async function main() {
     const cycleId = randomUUID();
     writeMarker(cycleId);
     const recentCycles = toRecentCycles(readRecentRecords(LOG_FILE, RECENT_CYCLES));
-    const result = await runCycle({ config, markets, strategy, executor, breaker, recentCycles });
+    const control = (await db?.control(controlScope, config.env.MIN_NET_PROFIT)) ?? null;
+    announceControl(control);
+    const result = await runCycle({ config, markets, strategy, executor, breaker, control, recentCycles });
     breaker.record(result);
     const record = toCycleRecord(result, cycleId, breaker.state, config.assets);
     appendRecord(LOG_FILE, record);

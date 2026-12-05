@@ -2,6 +2,7 @@ import { ArrowRight, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { CycleTable } from "@/components/cycles/cycle-table";
 import { ActivityTape } from "@/components/live/activity-tape";
+import { ControlPanel } from "@/components/live/control-panel";
 import { Kpi, NetBars } from "@/components/live/kpi";
 import { MeshHero } from "@/components/live/mesh-hero";
 import { RollingNumber } from "@/components/live/rolling-number";
@@ -37,7 +38,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
   const sp = await searchParams;
   const w = typeof sp.window === "string" && isWindow(sp.window) ? sp.window : "24h";
 
-  const [health, status, indexer, markets, partial, metrics, latest, oracles, trades, swaps] = await Promise.all([
+  const [health, status, indexer, markets, partial, metrics, latest, oracles, trades, swaps, control] = await Promise.all([
     settle(api.health()),
     settle(api.status()),
     settle(api.indexer()),
@@ -48,6 +49,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
     settle(api.oracleLatest()),
     settle(api.trades({ limit: 60 })),
     settle(api.swaps({ limit: 8 })),
+    settle(api.control()),
   ]);
   const tradeItems = trades.ok ? trades.data.items : [];
   // realized net of the latest live trades, oldest first, for the bars next to the headline number
@@ -180,6 +182,9 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
           <MeshHero stocks={buildMeshStocks(markets.data, tradeItems)} />
         )}
       </section>
+
+      {/* what an operator or a chat AI changed, and what the bot does with it; hidden if that part fails */}
+      {control.ok ? <ControlPanel control={control.data} /> : null}
 
       {!metrics.ok ? (
         <Panel title="Activity">

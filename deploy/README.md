@@ -170,6 +170,9 @@ docker compose logs -f --tail 20 noise             # one line per push (or skip,
 - **Stop**: delete `ops.env` (or set `DRY_RUN=true` / `NOISE_MODE=off`), then `docker compose up -d bot noise`.
   Emergency stop: `docker compose stop noise bot`.
 - Don't run `script/PriceShock.s.sol` while `noise` is live: both sign with the noise trader wallet.
+- **Control API** ([docs/CONTROL_API.md](../docs/CONTROL_API.md)): add `CONTROL_TOKEN=<24+ random characters>` to `ops.env`
+  (`openssl rand -hex 24`) and run `docker compose up -d api bot`. Then the minimum net profit and the chains the bot
+  trades can be changed from this server: `docker compose exec bot tsx src/cli/control.ts show`. Without the token it is off.
 
 One live bot cycle by hand, without `ops.env`:
 

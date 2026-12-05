@@ -1,7 +1,11 @@
+import type { EffectiveControl } from "@equitymesh/db";
+import { parseUnits } from "viem";
 import type { MarketClients, VenueClients } from "./chain/clients";
 import { describeRevert } from "./chain/errors";
 import { makeQuoteFn } from "./chain/quoter";
 import type { Config } from "./config";
+import { QUOTE_DECIMALS } from "./config/assets";
+import type { Policy } from "./config/policy";
 import type { Executor, ExecutionResult } from "./executor/executor";
 import { usMarketSession, type SessionInfo } from "./market/usSession";
 import { readHookState, takeSnapshot } from "./monitor/monitor";
@@ -74,6 +78,11 @@ export interface CycleDeps {
   executor: Executor;
   /** When open, the cycle only monitors (outcome HALTED / CIRCUIT_BREAKER_OPEN). */
   breaker?: { isOpen(): boolean };
+  /**
+   * Operator / AI control for this cycle (packages/db control.ts): chains to leave out and a stricter
+   * minimum net profit per stock. Absent = the bot's own defaults.
+   */
+  control?: EffectiveControl | null;
   /** Last N cycle summaries from cycles.jsonl, passed to the strategy as context. */
   recentCycles?: StrategyContext["recentCycles"];
   /** Clock (tests). */
@@ -109,7 +118,26 @@ export function snapshotMarkets(config: Config, markets: MarketClients[]): Promi
   );
 }
 
-export async function runCycle({ config, markets, strategy, executor, breaker, recentCycles = [], now = () => new Date() }: CycleDeps): Promise<CycleResult> {
+/** Markets without the venues control leaves out (paused / not in focus): they are neither read nor traded. */
+export function activeMarkets(markets: MarketClients[], control: EffectiveControl | null | undefined): MarketClients[] {
+  if (!control || control.skippedChains.length === 0) return markets;
+  const active = new Set(control.activeChainIds);
+  return markets.map((m) => ({ ...m, clients: m.clients.filter((c) => active.has(c.venue.chainId)) }));
+}
+
+/**
+ * The policy for one stock: control can only RAISE the minimum net profit (never below the bot's own
+ * setting), and nothing else in the policy can be changed from outside.
+ */
+export function policyFor(policy: Readonly<Policy>, ticker: string, control: EffectiveControl | null | undefined): Readonly<Policy> {
+  const raw = control?.minNetProfit[ticker];
+  if (raw === undefined || !/^\d+(\.\d{1,6})?$/.test(raw)) return policy;
+  const wanted = parseUnits(raw, QUOTE_DECIMALS);
+  return wanted > policy.minNetProfit ? { ...policy, minNetProfit: wanted } : policy;
+}
+
+export async function runCycle({ config, markets: allMarkets, strategy, executor, breaker, control = null, recentCycles = [], now = () => new Date() }: CycleDeps): Promise<CycleResult> {
+  const markets = activeMarkets(allMarkets, control);
   const startedAt = now();
   const r: CycleResult = {
     startedAt,
@@ -163,7 +191,7 @@ export async function runCycle({ config, markets, strategy, executor, breaker, r
   const byTicker = new Map(markets.map((m) => [m.ticker, m]));
   t = Date.now();
   r.evaluations = await Promise.all(
-    r.snapshots.map((s) => evaluateMarket(s, byTicker.get(s.ticker)!, { config, strategy, recentCycles, session: r.session!, errors: r.errors })),
+    r.snapshots.map((s) => evaluateMarket(s, byTicker.get(s.ticker)!, { config, strategy, recentCycles, session: r.session!, errors: r.errors, policy: policyFor(config.policy, s.ticker, control) })),
   );
   r.timings.strategyMs = Date.now() - t;
 
@@ -218,9 +246,11 @@ async function evaluateMarket(
     recentCycles: StrategyContext["recentCycles"];
     session: SessionInfo;
     errors: CycleResult["errors"];
+    /** this stock's policy (the bot's, with control's stricter minimum net profit if any) */
+    policy: Readonly<Policy>;
   },
 ): Promise<MarketEvaluation> {
-  const { config, strategy, errors } = deps;
+  const { strategy, errors, policy } = deps;
   const ev: MarketEvaluation = { ticker: snapshot.ticker, snapshot, proposal: null, verdict: null, status: "FAILED", reasonCode: "RPC_ERROR" };
   const fail = (stage: ErrorStage, reasonCode: string, message: string) => {
     errors.push({ stage, message: `${snapshot.ticker}: ${message}` });
@@ -239,7 +269,7 @@ async function evaluateMarket(
   try {
     ev.proposal = await strategy.propose({
       market: snapshot,
-      policy: config.policy,
+      policy,
       context: buildContext(snapshot, deps.session.state, deps.recentCycles),
       quote,
     });
@@ -253,7 +283,7 @@ async function evaluateMarket(
   }
 
   try {
-    ev.verdict = await evaluateProposal(ev.proposal, snapshot, config.policy, { quote, readHookState: hookStateReader(m.clients) });
+    ev.verdict = await evaluateProposal(ev.proposal, snapshot, policy, { quote, readHookState: hookStateReader(m.clients) });
   } catch (err) {
     return fail("RISK", "RISK_ERROR", describeRevert(err));
   }
