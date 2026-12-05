@@ -89,4 +89,4 @@ dry run, live trade, reset) is in [`bot/README.md`](bot/README.md#live-demo-run)
 | TypeScript bot | ✅ Live, first real trade executed |
 | Reference price from the team price feed's HTTP API (simulated prices for the demo) | ✅ Integrated (2026-12-05) |
 | AI strategy (context-aware go / wait, shadow mode first) | 🛠️ Planned |
-| Dashboard | 🛠️ In progress |
+| Operator dashboard (Overview, Markets, Trades, Cycles, Inventory) on the live API | ✅ Done, hosting pending |
