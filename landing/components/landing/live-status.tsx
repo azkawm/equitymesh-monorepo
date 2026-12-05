@@ -75,8 +75,8 @@ export function LiveStatusPanel() {
           {state.kind === "ok" ? (
             <span className="font-mono text-xs text-muted tabular">updated {state.at.toISOString().slice(11, 19)} UTC</span>
           ) : null}
-          <a href={links.apiDocs} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline">
-            {live.apiCta}
+          <a href={live.more.href} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline">
+            {live.more.label}
             <ArrowUpRight aria-hidden="true" size={15} />
           </a>
         </div>
