@@ -7,6 +7,9 @@
 # Nothing is published to the internet: ports bind to 127.0.0.1 only (Docker bypasses ufw, so a
 # plain "3000:3000" would be public). The host's nginx serves https://api-equitymesh.projectdeadwood.my.id.
 #
+# Resources: the four services together are capped at 1 CPU core and 2 GB RAM
+# (cpus 0.30 + 0.30 + 0.20 + 0.20, memory 512 + 640 + 384 + 512 MB).
+#
 # Host files (never in the image):
 #   contracts/.env                 keys + RPC URLs, mounted read-only (feed, bot, indexer)
 #   ${EQUITYMESH_DATA_DIR:-./data} SQLite databases, feed state, bot cycle log (bot-logs/)
@@ -42,6 +45,7 @@ services:
       - ./contracts/.env:/srv/app/contracts/.env:ro
     ports:
       - "127.0.0.1:3000:3000" # feed admin: SSH tunnel only; /api/v1/prices is public through nginx
+    cpus: 0.20
     mem_limit: 384m
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
@@ -65,6 +69,7 @@ services:
       - ./contracts/.env:/srv/app/contracts/.env:ro
     depends_on:
       feed: { condition: service_healthy }
+    cpus: 0.30
     mem_limit: 512m
 
   indexer:
@@ -78,6 +83,7 @@ services:
     volumes:
       - ${EQUITYMESH_DATA_DIR:-./data}:/srv/app/data
       - ./contracts/.env:/srv/app/contracts/.env:ro
+    cpus: 0.20
     mem_limit: 512m
 
   api:
@@ -88,7 +94,8 @@ services:
       - ${EQUITYMESH_DATA_DIR:-./data}:/srv/app/data # no keys: the API only reads the database
     ports:
       - "127.0.0.1:3001:3001"
-    mem_limit: 768m
+    cpus: 0.30
+    mem_limit: 640m
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 30s
