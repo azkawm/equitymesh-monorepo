@@ -210,7 +210,8 @@ export const live = {
   title: "Live From the Bot",
   unavailable: "Live data is unavailable right now. The trade above is still verifiable on-chain.",
   simulated: "Reference prices currently come from the demo price simulator, not live market data.",
-  apiCta: "Public API",
+  // "see more" goes to the dashboard once it has a URL (links.app), else to the API docs
+  more: links.app ? { label: "Open Dashboard", href: links.app } : { label: "API Docs", href: links.apiDocs },
 };
 
 export const control = {
