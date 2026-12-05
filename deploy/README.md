@@ -1,11 +1,11 @@
 # Deploy: backend on Docker
 
 The backend (price feed, bot, indexer, read-only API) runs as one Docker Compose project on a
-Linux server, behind the server's nginx. Public endpoint: **https://api-equitymesh.mooo.com**.
+Linux server, behind the server's nginx. Public endpoint: **https://api-equitymesh.projectdeadwood.my.id**.
 
 ```mermaid
 flowchart LR
-    NET(["internet"]) -->|"https (GET only, CORS *)"| NGINX["host nginx<br/>api-equitymesh.mooo.com"]
+    NET(["internet"]) -->|"https (GET only, CORS *)"| NGINX["host nginx<br/>api-equitymesh.projectdeadwood.my.id"]
     NGINX -->|"/api/v1/prices/*"| FEED
     NGINX -->|"/api/*"| API
     subgraph DC["docker compose: equitymesh (127.0.0.1 only)"]
@@ -64,10 +64,10 @@ docker compose up -d --build          # first build: several minutes
 docker compose ps                     # feed + api "healthy"
 
 # 3. public API (host nginx + certbot)
-sudo cp deploy/nginx/api-equitymesh.mooo.com.conf /etc/nginx/sites-available/
-sudo ln -s /etc/nginx/sites-available/api-equitymesh.mooo.com.conf /etc/nginx/sites-enabled/
+sudo cp deploy/nginx/api-equitymesh.projectdeadwood.my.id.conf /etc/nginx/sites-available/
+sudo ln -s /etc/nginx/sites-available/api-equitymesh.projectdeadwood.my.id.conf /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
-sudo certbot --nginx -d api-equitymesh.mooo.com
+sudo certbot --nginx -d api-equitymesh.projectdeadwood.my.id
 ```
 
 ## CI/CD: automatic deploys
@@ -141,9 +141,9 @@ docker compose run --rm -e DRY_RUN=false bot tsx src/cli/run.ts --once --live
 ## Check
 
 ```bash
-curl -s https://api-equitymesh.mooo.com/api/health
-curl -s https://api-equitymesh.mooo.com/api/v1/prices/symbol/NASDAQ/NVDA
-curl -s https://api-equitymesh.mooo.com/api/prices/oracle
+curl -s https://api-equitymesh.projectdeadwood.my.id/api/health
+curl -s https://api-equitymesh.projectdeadwood.my.id/api/v1/prices/symbol/NASDAQ/NVDA
+curl -s https://api-equitymesh.projectdeadwood.my.id/api/prices/oracle
 ```
 
 ## Troubleshooting
@@ -190,7 +190,7 @@ EQUITYMESH_DATA_DIR=/path/to/data-copy docker compose up -d --build
 
 ```bash
 docker compose down --rmi local
-sudo rm /etc/nginx/sites-enabled/api-equitymesh.mooo.com.conf /etc/nginx/sites-available/api-equitymesh.mooo.com.conf
+sudo rm /etc/nginx/sites-enabled/api-equitymesh.projectdeadwood.my.id.conf /etc/nginx/sites-available/api-equitymesh.projectdeadwood.my.id.conf
 sudo nginx -t && sudo systemctl reload nginx
-sudo certbot delete --cert-name api-equitymesh.mooo.com
+sudo certbot delete --cert-name api-equitymesh.projectdeadwood.my.id
 ```

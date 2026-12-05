@@ -70,8 +70,8 @@ npm run bot:snapshot                          # read-only market snapshot of all
 npm run bot:once                              # one cycle, dry run (sends nothing)
 ```
 
-**Public API:** `https://api-equitymesh.mooo.com/api/*` (read-only, [docs](docs/API.md)) and live prices at
-`https://api-equitymesh.mooo.com/api/v1/prices/symbol/NASDAQ/<TICKER>`. Deployment: [`deploy/README.md`](deploy/README.md).
+**Public API:** `https://api-equitymesh.projectdeadwood.my.id/api/*` (read-only, [docs](docs/API.md)) and live prices at
+`https://api-equitymesh.projectdeadwood.my.id/api/v1/prices/symbol/NASDAQ/<TICKER>`. Deployment: [`deploy/README.md`](deploy/README.md).
 
 Sending real transactions needs both `DRY_RUN=false` and `--live`
 (`DRY_RUN=false npm run once -w bot -- --live`). The full live demo sequence (oracle refresh, price shock,

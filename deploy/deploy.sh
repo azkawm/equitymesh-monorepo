@@ -16,7 +16,7 @@ set -euo pipefail
 APP=/opt/equitymesh/app
 IMAGE_REPO=ghcr.io/azkawm/equitymesh-backend
 LOCK=/opt/equitymesh/deploy.lock
-PUBLIC_HEALTH=https://api-equitymesh.mooo.com/api/health
+PUBLIC_HEALTH=https://api-equitymesh.projectdeadwood.my.id/api/health
 HEALTH_TIMEOUT_SEC=240
 
 log() { printf '[deploy %s] %s\n' "$(date -u +%H:%M:%S)" "$*"; }
