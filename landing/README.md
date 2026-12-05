@@ -18,6 +18,9 @@ The static export runs in unprivileged nginx (`landing/Dockerfile`, `landing/ngi
 
 ```shell
 docker compose --profile landing up -d --build landing   # http://127.0.0.1:3002
+
+# with the public URLs baked into the static files (or put them in .env next to docker-compose.yml)
+SITE_URL=https://… LANDING_APP_URL=https://… docker compose --profile landing up -d --build landing
 ```
 
 ## Where things live
@@ -39,7 +42,8 @@ docker compose --profile landing up -d --build landing   # http://127.0.0.1:3002
 | Agent demo, three scenarios | Implemented | Local simulation only. Values come from `amm.ts`, covered by `demo.test.ts`. |
 | Testnet evidence block | Implemented | Real trade from `docs/ARCHITECTURE.md` §3.5, with explorer links. Previous mUSD deployment. |
 | OG image, favicon | Implemented | Generated from the mesh motif (`app/opengraph-image.tsx`, `app/icon.svg`). |
-| "Launch app", issuer portal, agent console | Planned | Render as "Coming soon". Set `links.app` in `lib/landing-content.ts` to activate "Launch app". |
+| "Launch App" | Ready, needs the dashboard's URL | Set `NEXT_PUBLIC_APP_URL=https://…` at build time (Docker: `LANDING_APP_URL`, see below). Unset, it renders as "Coming soon"; an invalid URL fails the build. |
+| Issuer portal, agent console | Planned | Render as "Coming soon". |
 | Canonical URL, `metadataBase`, sitemap, robots | Implemented, needs a domain | Set `SITE_URL=https://your.domain` at build time (Vercel's production domain is picked up automatically). Without it there is no canonical tag, the sitemap is empty, and OG URLs resolve against localhost, so always set it for a deploy. |
 | Final logo | Planned | `MeshMark` is the working mark described in the brief, not a final logo. |
 | Live testnet data on the page | Not planned for this phase | |
