@@ -12,7 +12,7 @@ team's multichain price feed.
 **net +10.23 mUSDT**, gap closed from 2.00% to 1.29%. Record: [`/api/cycles/7de7b0d7…`](https://api-equitymesh.projectdeadwood.my.id/api/cycles/7de7b0d7-9956-400b-b85c-d4ae57ca9f4f),
 details in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
-**Live:** landing page **https://equitymesh.projectdeadwood.my.id** · read-only API **https://api-equitymesh.projectdeadwood.my.id**
+**Live:** landing page **https://equitymesh.projectdeadwood.my.id** · dashboard **https://app-equitymesh.projectdeadwood.my.id** · read-only API **https://api-equitymesh.projectdeadwood.my.id**
 
 ## Repository layout
 
@@ -92,6 +92,6 @@ dry run, live trade, reset) is in [`bot/README.md`](bot/README.md#live-demo-run)
 | TypeScript bot | ✅ Live trade executed (2026-12-04); runs in DRY_RUN on the server |
 | Reference price from the team price feed's HTTP API (simulated prices for the demo) | ✅ Integrated (2026-12-05) |
 | AI strategy (context-aware go / wait, shadow mode first) | 🛠️ Planned |
-| Operator dashboard (Overview, Markets, Trades, Cycles, Inventory) on the live API | ✅ Done, hosting pending |
+| Operator dashboard (Overview, Markets, Trades, Cycles, Inventory) on the live API | ✅ Live at app-equitymesh.projectdeadwood.my.id |
 | Landing page | ✅ Live at equitymesh.projectdeadwood.my.id |
 | Backend on the server (Docker) + CI/CD auto-deploy with rollback | ✅ Live |
