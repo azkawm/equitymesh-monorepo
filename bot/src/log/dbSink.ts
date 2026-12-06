@@ -1,5 +1,7 @@
 import {
+  getMetrics,
   importCycleLines,
+  listTrades,
   openDb,
   readControl,
   recordApplied,
@@ -30,6 +32,8 @@ export interface DbSink {
    * trades and records what is applied (for the API). Any error means "no control": the bot's defaults.
    */
   control(scope: ControlScope, defaultMinNetProfit: string): Promise<EffectiveControl | null>;
+  /** For the status the bot publishes in ENS: realized net and trades of the last 24 h, and its latest live trade. */
+  recentStats(now?: number): Promise<{ realizedNet24h: string; trades24h: number; lastTrade: { at: string; ticker: string; buyChainId: number; sellChainId: number; net: string | null } | null } | null>;
   close(): void;
 }
 
@@ -122,6 +126,20 @@ export async function openDbSink(env: Env, logFile: string, warn: (msg: string) 
         failures++;
         // first failure and then every 20th, so a broken database does not flood the console
         if (failures === 1 || failures % 20 === 0) warn(`  db: cycle not written (${(err as Error).message}); cycles.jsonl has it`);
+      }
+    },
+    async recentStats(now = Date.now()) {
+      try {
+        const [m, t] = await Promise.all([getMetrics(db, { since: now - 86_400_000, mode: "LIVE" }), listTrades(db, { mode: "LIVE", limit: 1 })]);
+        const usd = (raw: string) => (Number(BigInt(raw) / 10_000n) / 100).toFixed(2); // mUSDT, truncated to cents
+        const last = t.items.find((x) => x.outcome === "EXECUTED" && x.ticker !== null && x.buyChainId !== null && x.sellChainId !== null);
+        return {
+          realizedNet24h: usd(m.pnl.actualNet),
+          trades24h: m.pnl.trades,
+          lastTrade: last ? { at: last.startedAt, ticker: last.ticker!, buyChainId: last.buyChainId!, sellChainId: last.sellChainId!, net: last.actualNet === null ? null : usd(last.actualNet) } : null,
+        };
+      } catch {
+        return null;
       }
     },
     close: () => db.close(),

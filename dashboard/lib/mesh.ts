@@ -88,17 +88,20 @@ export function buildMeshStocks(markets: MarketLatest[], trades: TradeItem[], no
 export type TapeItem = { key: string; who: "bot" | "noise" | "other"; text: string; detail: string; agoText: string; href: string | null; chainId: number };
 
 export function buildTape(
-  swaps: { chainId: number; chainName: string; txHash: string; logIndex: number; time: string; ticker: string; side: "BUY" | "SELL"; traderLabel: "bot" | "noise" | "other"; quoteAmount: string; priceE8: string; explorerUrl: string | null }[],
+  swaps: { chainId: number; chainName: string; txHash: string; logIndex: number; time: string; ticker: string; side: "BUY" | "SELL"; trader?: string | null; traderLabel: "bot" | "noise" | "other"; quoteAmount: string; priceE8: string; explorerUrl: string | null }[],
   now = Date.now(),
+  /** lower-case wallet address -> ENS name (from the fleet in ENS): the trader is shown by its name */
+  names: Record<string, string> = {},
 ): TapeItem[] {
   return swaps.map((s) => {
     const chain = short(s.chainName);
     const amount = `${(Number(BigInt(s.quoteAmount)) / 1e6).toLocaleString("en-US", { maximumFractionDigits: 0 })} mUSDT`;
     const price = e8(s.priceE8).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const ens = s.trader ? names[s.trader.toLowerCase()] : undefined;
     const text =
       s.traderLabel === "noise"
-        ? `Noise pushed ${s.ticker} ${s.side === "BUY" ? "up" : "down"} on ${chain}`
-        : `${s.traderLabel === "bot" ? "Bot" : "Someone"} ${s.side === "BUY" ? "bought" : "sold"} ${s.ticker} on ${chain}`;
+        ? `${ens ?? "Noise"} pushed ${s.ticker} ${s.side === "BUY" ? "up" : "down"} on ${chain}`
+        : `${ens ?? (s.traderLabel === "bot" ? "Bot" : "Someone")} ${s.side === "BUY" ? "bought" : "sold"} ${s.ticker} on ${chain}`;
     return { key: `${s.chainId}-${s.txHash}-${s.logIndex}`, who: s.traderLabel, text, detail: `${amount} · pool now ${price}`, agoText: ago(ageSec(s.time, now)), href: s.explorerUrl, chainId: s.chainId };
   });
 }

@@ -6,6 +6,7 @@ import { needsAttention } from "../lib/attention";
 import { cycleHeading, cycleTabTitle } from "../lib/cycle-title";
 import { ago, bps, rate, units, usdt } from "../lib/format";
 import { buildMeshStocks, buildTape, lanePercent, MESH_RANGE_BPS, meshRange, type MeshStock } from "../lib/mesh";
+import { parseAgentLabels, parseStatus } from "../lib/server/ens";
 
 const NOW = Date.parse("2026-12-05T12:00:00.000Z");
 
@@ -213,5 +214,28 @@ describe("mesh hero data", () => {
     expect(bot!.text).toBe("Bot sold ZM on Base");
     expect(other!.text).toBe("Someone bought ZM on Base");
     expect(buildTape([swap("noise", "SELL")], now)[0]!.text).toBe("Noise pushed ZM down on Base");
+  });
+});
+
+describe("agents from ENS", () => {
+  it("reads the fleet's agent list defensively", () => {
+    expect(parseAgentLabels("bot, Assistant ,noise,feed,bot")).toEqual(["bot", "assistant", "noise", "feed"]);
+    expect(parseAgentLabels("bot,../evil,a.b, ,x y")).toEqual(["bot"]);
+    expect(parseAgentLabels(null)).toEqual([]);
+  });
+
+  it("parses the status an agent publishes, and ignores anything else", () => {
+    const ok = JSON.stringify({ at: "2026-12-06T12:00:00.000Z", mode: "LIVE", chains: [84532, "x", 1301], lastOutcome: "EXECUTED", lastTrade: { at: "2026-12-06T11:59:00.000Z", ticker: "ZM", buyChainId: 1301, sellChainId: 84532, net: "3.21" }, realizedNet24h: "277.98", trades24h: 9 });
+    expect(parseStatus(ok)).toMatchObject({ mode: "LIVE", chains: [84532, 1301], realizedNet24h: "277.98", trades24h: 9, lastTrade: { ticker: "ZM" } });
+    expect(parseStatus("not json")).toBeNull();
+    expect(parseStatus(JSON.stringify({ mode: "LIVE" }))).toBeNull(); // no timestamp, no chains
+    expect(parseStatus(null)).toBeNull();
+  });
+
+  it("names the trader by its ENS name in the activity tape", () => {
+    const swap = { chainId: 84532, chainName: "Base Sepolia", txHash: "0xabc", logIndex: 1, time: "2026-12-05T16:42:35.000Z", ticker: "ZM", side: "BUY" as const, trader: "0xD94C52bC2aBf91984b37A00C00cB77646edc47E0", traderLabel: "bot" as const, quoteAmount: "9710400000", priceE8: "8312000000", explorerUrl: null };
+    const names = { "0xd94c52bc2abf91984b37a00c00cb77646edc47e0": "bot.equitymesh.eth" };
+    expect(buildTape([swap], Date.parse("2026-12-05T16:43:05.000Z"), names)[0]!.text).toBe("bot.equitymesh.eth bought ZM on Base");
+    expect(buildTape([swap], Date.parse("2026-12-05T16:43:05.000Z"))[0]!.text).toBe("Bot bought ZM on Base"); // ENS unreachable: the plain label
   });
 });

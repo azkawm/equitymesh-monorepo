@@ -14,6 +14,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { CircuitBreaker } from "../breaker/breaker";
+import { EnsStatusPublisher, loadEnsStatusTarget } from "../ens/status";
 import { makeMarketClients } from "../chain/clients";
 import { describeConfig, describePriceSource, loadConfig } from "../config";
 import type { Assets } from "../config/assets";
@@ -94,6 +95,17 @@ async function main() {
     lastControl = line;
   }
 
+  // ENS: the bot publishes its own status record (docs/ENS.md), between cycles, when ENS_STATUS=on
+  let ensStatus: EnsStatusPublisher | null = null;
+  if (config.env.ENS_STATUS === "on" && !once) {
+    const target = loadEnsStatusTarget(config.botAccount.address);
+    const vc = target ? markets.flatMap((m) => m.clients).find((c) => c.venue.chainId === target.chainId) : undefined;
+    if (target && vc) {
+      ensStatus = new EnsStatusPublisher({ target, publicClient: vc.publicClient, walletClient: vc.walletClient, intervalSec: config.env.ENS_STATUS_INTERVAL_SEC });
+      console.log(`  ens: publishing ${target.key} on ${target.name} every ${config.env.ENS_STATUS_INTERVAL_SEC}s when it changes`);
+    } else console.log("  ens: ENS_STATUS=on but ens/deployment.json has no delegated record for this bot; not publishing");
+  }
+
   // Scheduler: no overlapping cycles; next tick is CYCLE_INTERVAL_SEC after the previous START.
   let stopping = false;
   let wake: (() => void) | null = null;
@@ -138,6 +150,17 @@ async function main() {
     printCycle(result, cycleId, breaker.state, once);
     await db?.record(record, result.snapshots.length > 0 ? result.snapshots : result.snapshot ? [result.snapshot] : []);
     rmSync(MARKER_FILE, { force: true });
+    if (ensStatus) {
+      const stats = (await db?.recentStats()) ?? null;
+      await ensStatus.maybePublish({
+        mode,
+        chains: control?.activeChainIds ?? controlScope.chainIds,
+        lastOutcome: result.outcome,
+        lastTrade: stats?.lastTrade ?? null,
+        realizedNet24h: stats?.realizedNet24h ?? null,
+        trades24h: stats?.trades24h ?? null,
+      });
+    }
     if (["FAILED", "PARTIAL", "HALTED"].includes(result.outcome)) process.exitCode = 1;
   }
 }

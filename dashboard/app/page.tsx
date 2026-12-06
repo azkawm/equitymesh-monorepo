@@ -39,7 +39,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
   const sp = await searchParams;
   const w = typeof sp.window === "string" && isWindow(sp.window) ? sp.window : "24h";
 
-  const [health, status, indexer, markets, partial, metrics, latest, oracles, trades, swaps, control] = await Promise.all([
+  const [health, status, indexer, markets, partial, metrics, latest, oracles, trades, swaps, control, fleet] = await Promise.all([
     settle(api.health()),
     settle(api.status()),
     settle(api.indexer()),
@@ -51,6 +51,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
     settle(api.trades({ limit: 60 })),
     settle(api.swaps({ limit: 8 })),
     settle(api.control()),
+    settle(api.agents()),
   ]);
   const tradeItems = trades.ok ? trades.data.items : [];
   // the latest live trades, oldest first, for the bars under the headline number
@@ -196,7 +197,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
           <div className="grid gap-6 lg:grid-cols-2">
             <div className="min-w-0 space-y-6">
               <Panel title="On-Chain, Just Now" meta={<span className="font-mono text-xs text-muted">noise pushes and the bot&apos;s answers</span>}>
-                {!swaps.ok ? <SectionError what="the latest swaps" error={swaps.error} /> : <ActivityTape items={buildTape(swaps.data.items)} />}
+                {!swaps.ok ? <SectionError what="the latest swaps" error={swaps.error} /> : <ActivityTape items={buildTape(swaps.data.items, undefined, fleet.ok ? fleet.data.names : {})} />}
               </Panel>
               <Panel title="Decisions" meta={<span className="font-mono text-xs text-muted tabular">{metrics.data.opportunities} opportunities</span>}>
                 <div className="grid gap-6 p-5 sm:grid-cols-[11rem_1fr]">
