@@ -53,7 +53,8 @@ export function RollingNumber({ value, decimals = 0, prefix = "", suffix = "", s
         {fmt(shown, decimals, signed)}
         {suffix}
       </span>
-      <span className="sr-only">{final}</span>
+      {/* not selectable: copying the number would otherwise give it twice */}
+      <span className="sr-only select-none">{final}</span>
     </span>
   );
 }

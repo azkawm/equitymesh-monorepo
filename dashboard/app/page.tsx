@@ -3,7 +3,8 @@ import Link from "next/link";
 import { CycleTable } from "@/components/cycles/cycle-table";
 import { ActivityTape } from "@/components/live/activity-tape";
 import { ControlPanel } from "@/components/live/control-panel";
-import { Kpi, NetBars } from "@/components/live/kpi";
+import { Kpi } from "@/components/live/kpi";
+import { NetBars } from "@/components/live/net-bars";
 import { MeshHero } from "@/components/live/mesh-hero";
 import { RollingNumber } from "@/components/live/rolling-number";
 import { BarList, toRows } from "@/components/ui/bar-list";
@@ -52,11 +53,11 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
     settle(api.control()),
   ]);
   const tradeItems = trades.ok ? trades.data.items : [];
-  // realized net of the latest live trades, oldest first, for the bars next to the headline number
-  const recentNets = tradeItems
+  // the latest live trades, oldest first, for the bars under the headline number
+  const recentTrades = tradeItems
     .filter((t) => t.mode === "LIVE" && t.outcome === "EXECUTED" && t.actualNet !== null)
     .slice(0, 24)
-    .map((t) => Number(BigInt(t.actualNet!)) / 1e6)
+    .map((t) => ({ cycleId: t.cycleId, ticker: t.ticker, at: t.startedAt, net: t.actualNet! }))
     .reverse();
 
   const attention = needsAttention({
@@ -122,13 +123,13 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
           <h2 id="result-title" className="sr-only">
             Result in this window
           </h2>
-          <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
+          <dl className="grid gap-4 sm:grid-cols-3">
             <Kpi
               label="Realized net"
               hint={`${metrics.data.pnl.trades} live trade${metrics.data.pnl.trades === 1 ? "" : "s"} · ${w === "all" ? "all time" : `last ${w}`}`}
               tone={BigInt(metrics.data.pnl.actualNet) < 0n ? "danger" : metrics.data.pnl.trades ? "success" : "default"}
               lead
-              aside={<NetBars values={recentNets} />}
+              aside={<NetBars trades={recentTrades} />}
             >
               {/* truncated to cents like every other amount on the page, never rounded up */}
               <RollingNumber value={Number(BigInt(metrics.data.pnl.actualNet) / 10_000n) / 100} decimals={2} signed />
