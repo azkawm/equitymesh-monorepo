@@ -41,6 +41,8 @@ export interface AiOptions {
   /** largest candidate size (quote units, 6 decimals) */
   maxQuoteIn: bigint;
   maxCallsPerHour: number;
+  /** When set, only routes that buy or sell on this chain are offered (e.g. 296 to put Hedera in every decision). */
+  focusChainId?: number | null;
   now?: () => number;
 }
 
@@ -75,14 +77,23 @@ const priceUsd = (e8: bigint) => formatUnits(e8, 8);
  * Candidate trades for one stock: every ordered pair of active venues where the sell venue is richer,
  * at the gross-maximising size and at half and a quarter of it, capped at `maxQuoteIn`. The best
  * `maxCandidates` by local gross are quoted on chain; only those with a positive quoted gross are returned.
+ * With `focusChainId`, only routes that buy or sell on that chain are considered. A candidate whose live quote fails
+ * is dropped, not fatal (one flaky RPC must not cancel the others); if every quote fails, the call throws.
  */
-export async function buildCandidates(market: MarketSnapshot, quote: QuoteFn, maxCandidates: number, maxQuoteIn: bigint): Promise<Candidate[]> {
+export async function buildCandidates(
+  market: MarketSnapshot,
+  quote: QuoteFn,
+  maxCandidates: number,
+  maxQuoteIn: bigint,
+  focusChainId: number | null = null,
+): Promise<Candidate[]> {
   const venues = market.venues.filter((v) => market.activeChainIds.includes(v.chainId));
   type Local = { buy: VenueSnapshot; sell: VenueSnapshot; size: bigint; gross: bigint };
   const locals: Local[] = [];
   for (const buy of venues) {
     for (const sell of venues) {
       if (buy.chainId === sell.chainId || sell.midPriceE8 <= buy.midPriceE8) continue;
+      if (focusChainId !== null && buy.chainId !== focusChainId && sell.chainId !== focusChainId) continue;
       const best = optimalSizeLocal(buy, sell);
       if (best === 0n) continue;
       const cap = (n: bigint) => (n > maxQuoteIn ? maxQuoteIn : n);
@@ -96,13 +107,18 @@ export async function buildCandidates(market: MarketSnapshot, quote: QuoteFn, ma
   locals.sort((a, b) => (b.gross > a.gross ? 1 : b.gross < a.gross ? -1 : 0));
   const picked = locals.slice(0, maxCandidates);
 
-  const quoted = await Promise.all(
+  const settled = await Promise.allSettled(
     picked.map(async (l) => {
       const stockOut = await quote(l.buy.chainId, true, l.size);
       const quoteOut = await quote(l.sell.chainId, false, stockOut);
       return { l, stockOut, quoteOut, gross: quoteOut - l.size };
     }),
   );
+  const quoted = settled.flatMap((s) => (s.status === "fulfilled" ? [s.value] : []));
+  if (picked.length > 0 && quoted.length === 0) {
+    const first = settled.find((s): s is PromiseRejectedResult => s.status === "rejected");
+    throw new Error(`every candidate quote failed: ${first?.reason instanceof Error ? first.reason.message : String(first?.reason)}`.slice(0, 300));
+  }
   return quoted
     .filter((q) => q.gross > 0n)
     .sort((a, b) => (b.gross > a.gross ? 1 : b.gross < a.gross ? -1 : 0))
@@ -184,7 +200,7 @@ export function aiStrategy(opts: AiOptions): Strategy {
 
   /** Candidates, then one model call. Returns null when there is nothing to choose between (no model call). */
   async function select(input: StrategyInput): Promise<Pick | null> {
-    const cs = await buildCandidates(input.market, input.quote, opts.maxCandidates, opts.maxQuoteIn);
+    const cs = await buildCandidates(input.market, input.quote, opts.maxCandidates, opts.maxQuoteIn, opts.focusChainId ?? null);
     if (cs.length === 0) return null;
     if (!budgetLeft()) throw new ModelError(`model call budget of ${opts.maxCallsPerHour} per hour is used up`, "config");
     calls.push(now());

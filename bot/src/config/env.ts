@@ -63,7 +63,9 @@ export const envSchema = z.object({
   /** Largest size of an AI-chosen trade, in whole quote tokens (USD). Candidates above it are not offered. */
   AI_MAX_QUOTE_IN: decimal.default("500"),
   /** Model calls per rolling hour; above it the AI strategy proposes nothing (cost cap). */
-  AI_MAX_CALLS_PER_HOUR: int(1, 10_000).default(240),
+  AI_MAX_CALLS_PER_HOUR: int(1, 10_000).default(1000),
+  /** Only offer routes that buy or sell on this chain (e.g. 296 = Hedera). Unset = every route. */
+  AI_FOCUS_CHAIN_ID: int(1).optional(),
 
   // risk policy (BOT_SPEC.md section 6). Amounts are whole quote tokens (USD).
   MIN_NET_PROFIT: decimal.default("1"),

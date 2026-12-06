@@ -185,6 +185,7 @@ function pickStrategy(env: ReturnType<typeof loadConfig>["env"]): Strategy {
     maxCandidates: env.AI_MAX_CANDIDATES,
     maxQuoteIn: parseUnits(env.AI_MAX_QUOTE_IN, 6),
     maxCallsPerHour: env.AI_MAX_CALLS_PER_HOUR,
+    focusChainId: env.AI_FOCUS_CHAIN_ID ?? null,
   });
 }
 
