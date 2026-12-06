@@ -10,7 +10,7 @@ import { noAction, type Proposal, type Strategy, type StrategyInput } from "./ty
  */
 
 export const BASELINE_ID = "baseline-v1";
-const MIN_SIZE = 10n * QUOTE_UNIT; // $10
+export const MIN_SIZE = 10n * QUOTE_UNIT; // $10
 const SEARCH_PRECISION = QUOTE_UNIT / 100n; // $0.01
 
 const poolOf = (v: VenueSnapshot): PoolState => ({ sqrtPriceX96: v.sqrtPriceX96, liquidity: v.liquidity, lpFee: v.lpFee });

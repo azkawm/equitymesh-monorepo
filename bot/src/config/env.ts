@@ -49,6 +49,22 @@ export const envSchema = z.object({
   ENS_STATUS: z.enum(["on", "off"]).default("off"),
   ENS_STATUS_INTERVAL_SEC: int(60).default(600),
 
+  // Strategy (docs/AI_SELECTOR.md). baseline = the deterministic strategy (default, no model call).
+  // ai-shadow = the model also picks, but the baseline trades and the model's pick is only recorded.
+  // ai = the model's pick is the proposal (it still goes through the same risk engine and executor).
+  STRATEGY: z.enum(["baseline", "ai-shadow", "ai"]).default("baseline"),
+  OPENROUTER_API_KEY: z.string().min(1).optional(),
+  OPENROUTER_MODEL: z.string().min(1).default("deepseek/deepseek-v4.1-flash-1017"),
+  /** OpenRouter's API base; another value only for tests against a mock. */
+  OPENROUTER_BASE_URL: z.url().optional(),
+  AI_TIMEOUT_MS: int(1000, 120_000).default(20_000),
+  /** At most this many (route, size) candidates are quoted and shown to the model per stock and cycle. */
+  AI_MAX_CANDIDATES: int(1, 12).default(6),
+  /** Largest size of an AI-chosen trade, in whole quote tokens (USD). Candidates above it are not offered. */
+  AI_MAX_QUOTE_IN: decimal.default("500"),
+  /** Model calls per rolling hour; above it the AI strategy proposes nothing (cost cap). */
+  AI_MAX_CALLS_PER_HOUR: int(1, 10_000).default(240),
+
   // risk policy (BOT_SPEC.md section 6). Amounts are whole quote tokens (USD).
   MIN_NET_PROFIT: decimal.default("1"),
   MAX_NOTIONAL: decimal.default("20000"),

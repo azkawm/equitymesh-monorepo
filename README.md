@@ -6,7 +6,8 @@ with Hedera / SaucerSwap V2 as a fourth venue. The live pools trade **mNVDA, mAA
 team's multichain price feed.
 
 > **Core principle:** AI proposes, a deterministic risk engine validates, and an executor performs only approved actions.
-> Today a deterministic baseline strategy sits in the AI's slot; it is what the AI will be measured against.
+> Today a deterministic baseline strategy sits in the AI's slot and makes every live trade. An opt-in AI selector
+> (`STRATEGY=ai-shadow|ai`, [docs/AI_SELECTOR.md](docs/AI_SELECTOR.md)) is implemented but not yet run with a real model, so no live trade has been chosen by AI.
 
 **Live on four testnets (snapshot 2026-12-06 14:48 UTC):** 296 cross-chain trades, 99.6% went through; the average
 gap between the cheapest and the richest pool fell from **3.20% before a trade to 1.07% after**
@@ -130,7 +131,7 @@ dry run, live trade, reset) is in [`bot/README.md`](bot/README.md#live-demo-run)
 | Reference price from the team price feed's HTTP API (simulated prices for the demo) | ✅ Integrated (2026-12-05) |
 | ENS identities for the agents: `equitymesh.eth` and `bot` / `assistant` / `noise` / `feed` sub-names on Sepolia (ENSv2); the bot publishes its own status record ([docs/ENS.md](docs/ENS.md)) | ✅ Registered (2026-12-06), live at /agents |
 | AI chat assistant on the control API, dashboard `/assistant` (OpenRouter, named accounts, confirm-before-change) ([docs/AI_SPEC.md](docs/AI_SPEC.md)) | ✅ Built (off until an OpenRouter key is set on the server) |
-| AI strategy: the bot's trade selector (context-aware go / wait, shadow mode first) ([docs/AI_HANDOFF.md](docs/AI_HANDOFF.md)) | 🛠️ Planned |
+| AI strategy: the bot's trade selector (context-aware go / wait, shadow mode first) ([docs/AI_HANDOFF.md](docs/AI_HANDOFF.md)) | 🧪 Implemented, opt-in (`STRATEGY=ai-shadow\|ai`, [docs/AI_SELECTOR.md](docs/AI_SELECTOR.md)); tested with a stub model only, not yet run live |
 | Operator dashboard (live mesh of every stock across chains, Markets, Trades, Cycles, Inventory) on the live API | ✅ Live at app-equitymesh.projectdeadwood.my.id |
 | Landing page | ✅ Live at equitymesh.projectdeadwood.my.id |
 | Backend on the server (Docker) + CI/CD auto-deploy with rollback | ✅ Live |
