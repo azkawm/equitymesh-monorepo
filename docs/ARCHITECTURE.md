@@ -346,7 +346,7 @@ pinned commit) with EquityMesh's settings and wallets. It does not copy that rep
 Only one feed may run at a time: it signs with the deployer wallet, and a second pusher would collide on nonces. The
 server's feed is the only pusher; a local bot points at the public price API instead.
 
-### 2.5 Hedera testnet (SaucerSwap V2): Built, not deployed
+### 2.5 Hedera testnet (SaucerSwap V2) ✅
 
 Hedera (chain 296) is the fourth venue. There is no Uniswap v4 on Hedera, so the stock trades in a SaucerSwap V2 pool
 (a Uniswap v3 fork) without our hook. Details: [`hedera/README.md`](../hedera/README.md).
@@ -364,7 +364,14 @@ Hedera (chain 296) is the fourth venue. There is no Uniswap v4 on Hedera, so the
 - The bot adds Hedera to the NVDA market only when `contracts/deployments/296.json` exists
   (`bot/src/chain/saucer.ts`). It converts stock amounts between 8 and 18 decimals at that boundary, so the rest of
   the bot uses 18-decimal units on every venue. It assumes 400k gas per Hedera swap.
-- Waiting for ~350 HBAR on the deployer account.
+- **Deployed 2026-12-06** (about 325 HBAR): deployer `0.0.11757587`, bot `0.0.11757645`, noise trader `0.0.11757647`,
+  mUSDT `0.0.11757654`, mNVDA `0.0.11757656`, pool `0x024f7dF81b2E0fee0E0a04779a030742E29fa591` with 500,000 mUSDT +
+  2,777.78 mNVDA full range at 180 USD. Addresses: `contracts/deployments/296.json`.
+- Quotes do not use SaucerSwap's QuoterV2: on Hedera a contract must be associated with a token to receive it, and
+  the quoter is not associated with ours. The bot simulates the router swap from its own account instead (a read-only
+  call along the exact path of the real trade).
+- First dry run with Hedera (2026-12-06): NVDA gap 1.51%, buy Unichain Sepolia → sell Hedera, 1,127.90 mUSDT,
+  estimated net +3.96 mUSDT, all 8 risk checks passed, both legs simulated.
 
 ### 2.6 Operations scripts (`contracts/script`)
 

@@ -15,7 +15,7 @@ after costs.
 | Base Sepolia | 84532 | live (hook, router, 4 pools, PriceOracle) |
 | Unichain Sepolia | 1301 | live |
 | Ethereum Sepolia | 11155111 | live |
-| Hedera testnet (SaucerSwap V2) | 296 | code built, **not deployed** (waiting for HBAR) |
+| Hedera testnet (SaucerSwap V2) | 296 | live for **NVDA only** (HTS tokens, SaucerSwap V2 pool, no hook; deployed 2026-12-06) |
 
 Addresses: `contracts/deployments/<chainId>.json` (hook, router, stocks, pools) and
 `feed/oracles.json` (PriceOracle per chain). Never hard-code addresses; load them through
@@ -110,12 +110,15 @@ docker compose up -d --build           # the whole backend locally
   the nonce first, then mark the row `FAILED`).
 - **Oracle staleness:** PriceOracle `maxPriceAge` is 3600 s; the feed heartbeat is 10 min (or a 50 bps move).
 - **Market hours:** the bot trades only in NYSE regular hours unless `MARKET_HOURS=off` (demos).
+- **Hedera:** SaucerSwap's QuoterV2 cannot quote our tokens (it is not associated with them:
+  `TOKEN_NOT_ASSOCIATED_TO_ACCOUNT`), so quotes are the router swap simulated from the trader
+  (`bot/src/chain/saucer.ts`). A swap costs ~0.7 HBAR of gas: keep the bot's Hedera account topped up.
+  The noise trader does not push the Hedera pool (it only knows our v4 router).
 - **Decimals:** mUSDT 6, EVM stocks 18; Hedera HTS stocks 8 (converted at the boundary in `bot/src/chain/saucer.ts`).
 - **Dashboard** imports the EVM deployment JSONs statically; add a new chain's JSON there after it deploys.
 
 ## Open work
 
-- Hedera deploy (needs ~350 HBAR on the deployer account), then add chain 296 to the dashboard
 - A more reliable Unichain Sepolia RPC
 - Refresh [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the feed, Docker and CI/CD
 - Hackathon submission write-up

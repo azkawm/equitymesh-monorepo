@@ -150,8 +150,21 @@ async function withClient<T>(ctx: Ctx, name: Wallet["name"], fn: (c: Client) => 
  * EVM transaction through the relay. Gas: the relay's estimate +30%, at least `floor`. When the
  * estimate fails, an eth_call finds the revert reason; if the call succeeds (estimates for HTS
  * system-contract calls can fail spuriously), `floor` is used.
+ *
+ * `unsimulatable`: revert reasons that only the relay's simulator produces for this call; the
+ * transaction is then sent anyway with `floor`. Minting a SaucerSwap position mints the LP NFT and
+ * transfers it in the same call: the simulator does not know the new serial and answers
+ * INVALID_NFT_ID. If the real transaction reverts it costs the gas only (the value is returned).
  */
-async function sendEvm(ctx: Ctx, from: Wallet, step: string, what: string, tx: { to?: Address; data: Hex; value?: bigint }, floor: bigint) {
+async function sendEvm(
+  ctx: Ctx,
+  from: Wallet,
+  step: string,
+  what: string,
+  tx: { to?: Address; data: Hex; value?: bigint },
+  floor: bigint,
+  unsimulatable: string[] = [],
+) {
   const wallet = walletClientFor(ctx.env, from.account);
   let gas = floor;
   try {
@@ -159,7 +172,9 @@ async function sendEvm(ctx: Ctx, from: Wallet, step: string, what: string, tx: {
     gas = (est * 13n) / 10n > floor ? (est * 13n) / 10n : floor;
   } catch (err) {
     await ctx.pub.call({ account: from.account, to: tx.to, data: tx.data, value: tx.value }).catch((callErr: Error) => {
-      throw new Error(`${what} would revert: ${callErr.message.split("\n")[0]}`);
+      const known = unsimulatable.find((u) => callErr.message.includes(u));
+      if (!known) throw new Error(`${what} would revert: ${callErr.message.split("\n")[0]}`);
+      ctx.log(`    (the relay cannot simulate this call: ${known}; sending with gas ${floor})`);
     });
     ctx.log(`    (gas estimate failed: ${(err as Error).message.split("\n")[0]}; using ${floor})`);
   }
@@ -510,7 +525,8 @@ const allowances: Step = {
 };
 
 const POOL_GAS_FLOOR = 4_000_000n;
-const MINT_GAS_FLOOR = 1_200_000n;
+// the mint has no usable estimate (see sendEvm): two HTS transfers, the LP NFT mint and two fresh ticks
+const MINT_GAS_FLOOR = 2_000_000n;
 
 async function existingPool(ctx: Ctx): Promise<Address | null> {
   const { quote, stock } = tokenIds(ctx);
@@ -627,7 +643,7 @@ const liquidity: Step = {
         ],
       ],
     });
-    await sendEvm(ctx, ctx.w.deployer, "liquidity", "mint full-range position", { to: SAUCER.positionManager.address, data, value: f.mint }, MINT_GAS_FLOOR);
+    await sendEvm(ctx, ctx.w.deployer, "liquidity", "mint full-range position", { to: SAUCER.positionManager.address, data, value: f.mint }, MINT_GAS_FLOOR, ["INVALID_NFT_ID"]);
   },
 };
 
