@@ -180,6 +180,43 @@ One live bot cycle by hand, without `ops.env`:
 docker compose run --rm -e DRY_RUN=false bot tsx src/cli/run.ts --once --live
 ```
 
+## Chat assistant
+
+The dashboard's `/assistant` page ([docs/AI_SPEC.md](../docs/AI_SPEC.md)): anyone can ask about the bot
+without an account (guest, questions only); operators sign in to change the control settings, confirming
+each change. It runs inside the `api` service; it is
+off until it has a model key.
+
+1. **Keys**, in `/opt/equitymesh/app/ops.env` (never in git):
+
+   ```bash
+   OPENROUTER_API_KEY=sk-or-...                 # https://openrouter.ai/keys; set a credit limit there too
+   # OPENROUTER_MODEL=deepseek/deepseek-v4.1-flash-1017   (the default)
+   CONTROL_TOKEN=...                            # already set if the control API is on; without it the assistant only answers
+   ```
+
+   Then `docker compose up -d api`.
+2. **Accounts** (the password is typed without echo, 12+ characters):
+
+   ```bash
+   docker compose exec -it api npx tsx scripts/users.ts add willi --role operator   # or --role viewer (asks only)
+   docker compose exec api npx tsx scripts/users.ts list
+   docker compose exec -it api npx tsx scripts/users.ts password willi             # new password, ends their sessions
+   docker compose exec api npx tsx scripts/users.ts remove willi
+   ```
+3. **nginx**: the dashboard site must pass `POST` for sign-in and chat. Install the updated
+   [`nginx/app-equitymesh.projectdeadwood.my.id.conf`](nginx/app-equitymesh.projectdeadwood.my.id.conf)
+   (`sudo cp` it over the old one, keep certbot's HTTPS lines, then `sudo nginx -t && sudo systemctl reload nginx`).
+   `POST /api/control` stays blocked from outside.
+4. Open https://app-equitymesh.projectdeadwood.my.id/assistant: ask a question as a guest, then sign in
+   as an operator to try a change.
+
+Limits (code: `dashboard/lib/server/assistant/config.ts`): 30 messages per user per hour, 5 confirmed
+changes per user per hour, 0.50 USD per UTC day for the whole team; guests 10 messages per hour per
+address and at most 0.20 USD of that day's budget. Every change shows in **Bot
+Settings** and in `GET /api/control` with actor `chat-ai (<name>)`. To switch it off, remove
+`OPENROUTER_API_KEY` from `ops.env` and `docker compose up -d api`.
+
 ## Landing page
 
 Static export of `landing/` ([`landing/Dockerfile`](../landing/Dockerfile)), served on

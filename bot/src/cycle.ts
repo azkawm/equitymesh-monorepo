@@ -136,6 +136,12 @@ export function policyFor(policy: Readonly<Policy>, ticker: string, control: Eff
   return wanted > policy.minNetProfit ? { ...policy, minNetProfit: wanted } : policy;
 }
 
+/** Control's minimum gap for one stock, in basis points; 0 = no extra rule. */
+export function minGapFor(ticker: string, control: EffectiveControl | null | undefined): number {
+  const v = control?.minGapBps?.[ticker];
+  return typeof v === "number" && Number.isInteger(v) && v > 0 ? v : 0;
+}
+
 export async function runCycle({ config, markets: allMarkets, strategy, executor, breaker, control = null, recentCycles = [], now = () => new Date() }: CycleDeps): Promise<CycleResult> {
   const markets = activeMarkets(allMarkets, control);
   const startedAt = now();
@@ -191,7 +197,15 @@ export async function runCycle({ config, markets: allMarkets, strategy, executor
   const byTicker = new Map(markets.map((m) => [m.ticker, m]));
   t = Date.now();
   r.evaluations = await Promise.all(
-    r.snapshots.map((s) => evaluateMarket(s, byTicker.get(s.ticker)!, { config, strategy, recentCycles, session: r.session!, errors: r.errors, policy: policyFor(config.policy, s.ticker, control) })),
+    r.snapshots.map((s) => evaluateMarket(s, byTicker.get(s.ticker)!, {
+        config,
+        strategy,
+        recentCycles,
+        session: r.session!,
+        errors: r.errors,
+        policy: policyFor(config.policy, s.ticker, control),
+        minGapBps: minGapFor(s.ticker, control),
+      })),
   );
   r.timings.strategyMs = Date.now() - t;
 
@@ -248,6 +262,8 @@ async function evaluateMarket(
     errors: CycleResult["errors"];
     /** this stock's policy (the bot's, with control's stricter minimum net profit if any) */
     policy: Readonly<Policy>;
+    /** control's minimum gap for this stock (bps); 0 = none */
+    minGapBps: number;
   },
 ): Promise<MarketEvaluation> {
   const { strategy, errors, policy } = deps;
@@ -263,6 +279,12 @@ async function evaluateMarket(
     // No trustworthy reference price: this stock trades nothing. Not an execution failure (breaker ignores it).
     const msg = snapshot.priceError.startsWith("price API") ? snapshot.priceError : `price API: ${snapshot.priceError}`;
     return fail("MONITOR", "PRICE_SOURCE_ERROR", msg);
+  }
+  // operator / AI minimum gap: below it the stock is not considered this cycle (no strategy, no quotes)
+  if (deps.minGapBps > 0 && snapshot.gapBps !== null && snapshot.gapBps < deps.minGapBps) {
+    ev.status = "NO_ACTION";
+    ev.reasonCode = "BELOW_MIN_GAP";
+    return ev;
   }
 
   const quote = makeQuoteFn(m.clients);

@@ -4,7 +4,7 @@ import { api, ApiError, apiBase } from "../lib/api/client";
 import type { CycleSummary, Health, IndexerStatus, MarketLatest, OracleLatest, Status, TradeItem } from "../lib/api/types";
 import { needsAttention } from "../lib/attention";
 import { cycleHeading, cycleTabTitle } from "../lib/cycle-title";
-import { ago, bps, units, usdt } from "../lib/format";
+import { ago, bps, rate, units, usdt } from "../lib/format";
 import { buildMeshStocks, buildTape, lanePercent, MESH_RANGE_BPS } from "../lib/mesh";
 
 const NOW = Date.parse("2026-12-05T12:00:00.000Z");
@@ -32,6 +32,10 @@ describe("format", () => {
     expect(bps(408)).toBe("4.08%");
     expect(ago(9)).toBe("9s ago");
     expect(ago(600)).toBe("10m ago");
+    expect(rate(0.9952153110047847)).toBe("99.5%"); // one failure in 208 must not read as 100%
+    expect(rate(0.9999)).toBe("99.9%");
+    expect(rate(1)).toBe("100%");
+    expect(rate(null)).toBe("n/a");
   });
 });
 

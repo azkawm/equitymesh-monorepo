@@ -1,3 +1,4 @@
+import { MessageSquare } from "lucide-react";
 import Link from "next/link";
 import { MeshMark } from "@/components/ui/mesh-mark";
 import { StatusIndicator } from "@/components/ui/status-indicator";
@@ -23,18 +24,18 @@ export async function AppHeader() {
   return (
     <header className="z-40 border-b border-border bg-canvas lg:sticky lg:top-0">
       <div className="mx-auto flex max-w-[80rem] flex-wrap items-center justify-between gap-x-6 gap-y-2 px-6 pt-3 lg:px-10">
-        <Link href="/" className="inline-flex min-h-11 items-center gap-2.5 font-semibold tracking-[-0.03em]">
+        <Link href="/" className="order-1 inline-flex min-h-11 items-center gap-2.5 font-semibold tracking-[-0.03em]">
           <MeshMark />
           EquityMesh
           <span className="font-mono text-xs font-normal tracking-normal text-muted">Operator</span>
         </Link>
 
         {!status.ok || !health.ok ? (
-          <p className="font-mono text-xs">
+          <p className="order-3 basis-full font-mono text-xs sm:order-2 sm:basis-auto">
             <StatusIndicator status="rejected" label="API unreachable" />
           </p>
         ) : (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-muted">
+          <div className="order-3 flex basis-full flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-muted sm:order-2 sm:basis-auto">
             {health.data.bot.alive ? (
               <StatusIndicator status="pass" label="Bot running" />
             ) : (
@@ -70,6 +71,15 @@ export async function AppHeader() {
             <LiveRefresh />
           </div>
         )}
+
+        {/* its own link, not a tab: it needs a sign-in, and a sixth tab would not fit a phone */}
+        <Link
+          href="/assistant"
+          className="order-2 inline-flex min-h-11 items-center gap-2 rounded-[4px] border border-border-strong px-3 text-sm text-text hover:border-text sm:order-3"
+        >
+          <MessageSquare aria-hidden="true" size={15} />
+          Assistant
+        </Link>
       </div>
       <div className="mx-auto max-w-[80rem] px-3 lg:px-7">
         <NavTabs />

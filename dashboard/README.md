@@ -29,12 +29,17 @@ Server components then fetch from there, and `next.config.ts` proxies the browse
 | `/trades` | Every trade (live or dry run) with both legs, amounts, gas and explorer links. | `trades` |
 | `/cycles` | Every cycle, filterable by outcome, stock and mode (GET form, so filtered views have URLs), paged with `before`. | `cycles` |
 | `/cycles/[cycleId]` | One cycle in decision order: market, proposal, risk checks, costs (estimated vs actual), legs, inventory, timings. | `cycles/:id` |
-| `/api/control` | Not a screen: the control settings (minimum net profit, paused / focused chains), shown in **Bot Settings** on the Overview. `POST` changes them, server-only and with a token ([docs/CONTROL_API.md](../docs/CONTROL_API.md)). | `control` |
+| `/assistant` | The chat assistant ([docs/AI_SPEC.md](../docs/AI_SPEC.md)): anyone asks about the bot (guests without an account, kept per browser for 3 days); operators sign in to change the control settings, each change only after they click Confirm. Conversations are kept per user. `/login` signs in. | the read-only API, `control` (through the server) |
+| `/api/control` | Not a screen: the control settings (minimum net profit, minimum gap, paused / focused chains), shown in **Bot Settings** on the Overview. `POST` changes them, server-only and with a token ([docs/CONTROL_API.md](../docs/CONTROL_API.md)). | `control` |
 | `/inventory` | What the bot holds on each chain and what it is worth, plus how far the indexer is behind. | `inventory`, `indexer` |
 
 The header shows bot health, mode, market session, breaker and a "Simulated prices" badge when the reference provider is the simulator. It listens to `/api/events` and refreshes the page when a cycle lands (at most every 5 s, paused while the tab is hidden).
 
 Every section loads on its own: one failing endpoint shows an error in that panel, the rest of the page still renders.
+
+The assistant is off until the server has `OPENROUTER_API_KEY`; changes also need `CONTROL_TOKEN`. Accounts:
+`npm run users -w dashboard -- add <name> --role operator|viewer` (server: [deploy/README.md](../deploy/README.md),
+"Chat assistant"). Locally, put your own key in `dashboard/.env.local` to try it.
 
 ## Code
 
@@ -70,4 +75,4 @@ On phones, wide tables become one block or two-line row per item (cycle log, ven
 
 - Tokens and primitives (`MeshMark`, `StatusIndicator`, `Metric`, `TechnicalLabel`) are copied from `landing/`. Extract a shared package once both apps settle.
 - `ts-api-utils` is pinned to exactly `2.4.0` for the same reason as in `landing/`: typescript-eslint does not support the TypeScript 7 hoisted from `bot/` yet.
-- No wallet or sign-in. Read-only by design: the UI never changes bot policy.
+- No wallet. The pages are read-only; only the assistant can change bot settings, for a signed-in operator who confirms each change.

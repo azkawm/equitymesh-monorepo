@@ -4,6 +4,7 @@ import type { Db } from "./client";
  * Control settings: what an operator, a script or a chat AI may change while the bot runs.
  *
  *   - minimum net profit to trade, for every stock or for one
+ *   - minimum cross-chain gap before a stock is considered at all, for every stock or for one
  *   - pause a chain (the bot stops reading and trading it)
  *   - focus: only these chains
  *
@@ -18,6 +19,8 @@ import type { Db } from "./client";
 
 /** A threshold above this would stop the bot trading altogether; a typo ("5000") is rejected instead. */
 export const MAX_MIN_NET_PROFIT = 50;
+/** 5%: above this the gap rule would switch a stock off rather than filter it. */
+export const MAX_MIN_GAP_BPS = 500;
 /** Pauses and focus end by themselves, so a forgotten chat command cannot quietly cripple the bot. */
 export const DEFAULT_PAUSE_TTL_SEC = 24 * 3600;
 export const MAX_TTL_SEC = 7 * 24 * 3600;
@@ -75,6 +78,8 @@ export interface ControlEntry<T> {
 export interface ControlSettings {
   /** whole quote tokens (USD), decimal strings */
   minNetProfit: { global: ControlEntry<string> | null; perStock: Record<string, ControlEntry<string>> };
+  /** whole basis points (100 = 1%), integer strings */
+  minGapBps: { global: ControlEntry<string> | null; perStock: Record<string, ControlEntry<string>> };
   pausedChains: (ControlEntry<true> & { chainId: number })[];
   focus: ControlEntry<number[]> | null;
 }
@@ -87,6 +92,8 @@ export interface EffectiveControl {
   skippedChains: { chainId: number; why: "paused" | "not in focus" }[];
   /** per stock: the threshold in force (whole quote tokens), never below the bot's own default */
   minNetProfit: Record<string, string>;
+  /** per stock: the minimum gap in basis points; 0 = no extra rule. Absent in records from older bots */
+  minGapBps?: Record<string, number>;
   /** settings that could not be applied, and why (shown to the operator) */
   ignored: string[];
 }
@@ -114,6 +121,8 @@ export interface ControlScope {
 export type ControlCommand =
   | { action: "set_min_net_profit"; value: string; ticker?: string; ttlSec?: number }
   | { action: "clear_min_net_profit"; ticker?: string }
+  | { action: "set_min_gap"; bps: number; ticker?: string; ttlSec?: number }
+  | { action: "clear_min_gap"; ticker?: string }
   | { action: "pause_chain"; chainId: number; ttlSec?: number }
   | { action: "resume_chain"; chainId: number }
   | { action: "focus_chains"; chainIds: number[]; ttlSec?: number }
@@ -131,17 +140,26 @@ export interface ControlMeta {
 // ---------------------------------------------------------------------------------------------
 
 const iso = (ms: unknown) => (ms === null || ms === undefined ? null : new Date(Number(ms)).toISOString());
-const K = { global: "min_net_profit", stock: (t: string) => `min_net_profit:${t}`, pause: (id: number) => `pause:${id}`, focus: "focus" };
+const K = {
+  global: "min_net_profit",
+  stock: (t: string) => `min_net_profit:${t}`,
+  gap: "min_gap_bps",
+  gapStock: (t: string) => `min_gap_bps:${t}`,
+  pause: (id: number) => `pause:${id}`,
+  focus: "focus",
+};
 
 export async function readControl(db: Db, now = Date.now()): Promise<ControlSettings> {
   await ensureControlTables(db);
   const rs = await db.execute({ sql: `SELECT key, value, expires_at, updated_at, actor, reason FROM control_settings WHERE expires_at IS NULL OR expires_at > ? ORDER BY key`, args: [now] });
-  const out: ControlSettings = { minNetProfit: { global: null, perStock: {} }, pausedChains: [], focus: null };
+  const out: ControlSettings = { minNetProfit: { global: null, perStock: {} }, minGapBps: { global: null, perStock: {} }, pausedChains: [], focus: null };
   for (const r of rs.rows) {
     const key = String(r.key);
     const base = { expiresAt: iso(r.expires_at), updatedAt: iso(r.updated_at)!, actor: String(r.actor), reason: r.reason === null ? null : String(r.reason) };
     if (key === K.global) out.minNetProfit.global = { ...base, value: String(r.value) };
     else if (key.startsWith("min_net_profit:")) out.minNetProfit.perStock[key.slice("min_net_profit:".length)] = { ...base, value: String(r.value) };
+    else if (key === K.gap) out.minGapBps.global = { ...base, value: String(r.value) };
+    else if (key.startsWith("min_gap_bps:")) out.minGapBps.perStock[key.slice("min_gap_bps:".length)] = { ...base, value: String(r.value) };
     else if (key.startsWith("pause:")) out.pausedChains.push({ ...base, value: true, chainId: Number(key.slice("pause:".length)) });
     else if (key === K.focus) out.focus = { ...base, value: String(r.value).split(",").filter(Boolean).map(Number) };
   }
@@ -181,6 +199,7 @@ export function resolveControl(settings: ControlSettings | null, scope: ControlS
     activeChainIds: [...scope.chainIds],
     skippedChains: [],
     minNetProfit: Object.fromEntries(scope.tickers.map((t) => [t, defaultMinNetProfit])),
+    minGapBps: Object.fromEntries(scope.tickers.map((t) => [t, 0])),
     ignored: [],
   };
   if (!settings) return eff;
@@ -212,6 +231,17 @@ export function resolveControl(settings: ControlSettings | null, scope: ControlS
       continue;
     }
     if (num(entry.value) > floor) eff.minNetProfit[t] = entry.value;
+  }
+
+  // minimum gap: per stock beats global
+  for (const t of scope.tickers) {
+    const entry = settings.minGapBps?.perStock[t] ?? settings.minGapBps?.global;
+    if (!entry) continue;
+    if (!/^\d+$/.test(entry.value) || num(entry.value) > MAX_MIN_GAP_BPS) {
+      eff.ignored.push(`min gap "${entry.value}" bps for ${t} ignored: not a whole number up to ${MAX_MIN_GAP_BPS}`);
+      continue;
+    }
+    eff.minGapBps![t] = num(entry.value);
   }
   return eff;
 }
@@ -259,6 +289,16 @@ export async function applyControl(db: Db, cmd: ControlCommand, scope: ControlSc
     }
     case "clear_min_net_profit":
       changes.push({ key: cmd.ticker ? K.stock(cmd.ticker) : K.global, value: null, expiresAt: null });
+      break;
+    case "set_min_gap": {
+      if (!Number.isInteger(cmd.bps) || cmd.bps < 0) throw new ControlError(`bps must be a whole number of basis points, e.g. 150 for 1.5%`);
+      if (cmd.bps > MAX_MIN_GAP_BPS) throw new ControlError(`bps must be at most ${MAX_MIN_GAP_BPS} (${MAX_MIN_GAP_BPS / 100}%)`);
+      if (cmd.ticker !== undefined && !scope.tickers.includes(cmd.ticker)) throw new ControlError(`unknown stock ${cmd.ticker}; the bot trades ${scope.tickers.join(", ")}`);
+      changes.push({ key: cmd.ticker ? K.gapStock(cmd.ticker) : K.gap, value: String(cmd.bps), expiresAt: ttl(cmd.ttlSec, null, now) });
+      break;
+    }
+    case "clear_min_gap":
+      changes.push({ key: cmd.ticker ? K.gapStock(cmd.ticker) : K.gap, value: null, expiresAt: null });
       break;
     case "pause_chain": {
       const id = chain(cmd.chainId);

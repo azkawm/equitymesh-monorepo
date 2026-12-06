@@ -83,7 +83,8 @@ Step by step (`bot/src/cycle.ts`):
 3. **Market hours.** The US session is computed for every cycle (§7.2). With `MARKET_HOURS=enforce`
    and the market closed, the cycle stops (`NO_ACTION` / `MARKET_CLOSED`).
 4. **Strategy + risk, per stock.** A stock whose price API call failed gets `PRICE_SOURCE_ERROR` and
-   trades nothing. Otherwise the strategy proposes, and an `ARBITRAGE` proposal goes to the risk engine.
+   trades nothing. A stock whose gap is below the control setting's minimum gap gets `BELOW_MIN_GAP`
+   (§6.4) and is not evaluated further. Otherwise the strategy proposes, and an `ARBITRAGE` proposal goes to the risk engine.
 5. **Choose.** The approved stock with the best estimated net is executed. With no approval, the record
    refers to the rejected stock with the largest quoted gross (the near miss), else a `WAIT`, else none.
 6. **Execute** (§3), then, if any transaction was sent, re-read the traded stock's venues for
@@ -622,6 +623,7 @@ in a fixed order (§5.2). The first failing check is the `reasonCode`. All check
 | `APPROVED` | `EXECUTED` / `SIMULATED` | risk engine (kept by the executor when it succeeds) |
 | `NO_GROSS_EDGE` | `NO_ACTION` (or `REJECTED`, §5.2) | strategy / risk engine |
 | `INSUFFICIENT_ACTIVE_VENUES` | `NO_ACTION` | strategy (fewer than two readable, unpaused venues) |
+| `BELOW_MIN_GAP` | `NO_ACTION` | cycle: the stock's gap is below the minimum gap set through the control API (§6.4) |
 | `NO_OPPORTUNITY` | `NO_ACTION` | cycle: no trade, and the stocks had different reasons (see `markets[]`) |
 | `MARKET_CLOSED` | `NO_ACTION` | cycle: `MARKET_HOURS=enforce` and the US market is closed |
 | `ORACLE_STALE` ... `NET_PROFIT_BELOW_MINIMUM` | `REJECTED` | risk engine, §5.2 |
@@ -766,9 +768,11 @@ At the start of every cycle the bot loads the control settings from the database
 |---|---|
 | Paused chain / focus | The chain's venues are left out before the monitor runs: not read, not traded. A stock left with one venue reports `INSUFFICIENT_ACTIVE_VENUES` |
 | Minimum net profit (global or per stock) | Replaces `MIN_NET_PROFIT` for that stock in the risk engine when it is higher; never lower |
+| Minimum gap (global or per stock, basis points) | A stock whose gap is below it ends the cycle as `NO_ACTION` / `BELOW_MIN_GAP` before the strategy runs. When the gap is unknown (fewer than two venues) the strategy reports that instead |
 
 Rules the bot applies itself, whatever is stored: at least two chains stay active (otherwise the pause / focus is
-ignored and reported), a threshold above 50 mUSDT or not a number is ignored, and a read error means "no settings".
+ignored and reported), a threshold above 50 mUSDT or not a number is ignored, a minimum gap above 500 bps or not a whole number is
+ignored, and a read error means "no settings".
 The console prints a `control:` line when what is applied changes. No other policy value can be changed at run time.
 The noise trader (`src/cli/noise.ts`, see the bot README) and a future chat AI ([AI_SPEC.md](AI_SPEC.md)) never touch
 the cycle itself.

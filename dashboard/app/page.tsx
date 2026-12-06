@@ -13,7 +13,7 @@ import { SectionError } from "@/components/ui/section-error";
 import { WindowPicker } from "@/components/ui/window-picker";
 import { api, isWindow, settle } from "@/lib/api/client";
 import { needsAttention } from "@/lib/attention";
-import { bps, dateTimeUtc, ms, usdt } from "@/lib/format";
+import { bps, dateTimeUtc, ms, rate, usdt } from "@/lib/format";
 import { buildMeshStocks, buildTape } from "@/lib/mesh";
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
@@ -139,7 +139,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
               hint={
                 metrics.data.execution.successRate === null
                   ? "no live attempts yet"
-                  : `${Math.round(metrics.data.execution.successRate * 100)}% success · ${metrics.data.execution.partial} partial · ${metrics.data.execution.failed} failed`
+                  : `${rate(metrics.data.execution.successRate)} success · ${metrics.data.execution.partial} partial · ${metrics.data.execution.failed} failed`
               }
             >
               <RollingNumber value={metrics.data.execution.executed} />
@@ -236,7 +236,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
                   <div>
                     <Metric
                       label="Success rate"
-                      value={metrics.data.execution.successRate === null ? "n/a" : `${Math.round(metrics.data.execution.successRate * 100)}%`}
+                      value={rate(metrics.data.execution.successRate)}
                       hint={`${metrics.data.execution.executed} executed · ${metrics.data.execution.partial} partial · ${metrics.data.execution.failed} failed`}
                     />
                     <Metric label="Dry-run simulations" value={String(metrics.data.execution.simulated)} />
