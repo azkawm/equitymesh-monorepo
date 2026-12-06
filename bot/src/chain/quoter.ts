@@ -10,7 +10,7 @@ import { quoteSaucer } from "./saucer";
  */
 export async function quoteExactIn(vc: VenueClients, quoteToStock: boolean, amountIn: bigint): Promise<bigint> {
   const venue = vc.venue;
-  if (venue.venueType === "saucerswap-v2") return quoteSaucer({ venue, publicClient: vc.publicClient }, quoteToStock, amountIn);
+  if (venue.venueType === "saucerswap-v2") return quoteSaucer({ venue, publicClient: vc.publicClient }, vc.walletClient.account.address, quoteToStock, amountIn);
   const d = venue.deployment;
   const { result } = await vc.publicClient.simulateContract({
     address: d.quoter,

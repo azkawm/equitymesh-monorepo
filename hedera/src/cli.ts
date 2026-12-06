@@ -39,8 +39,19 @@ async function smoke(ctx: Ctx) {
   const poolE8 = priceE8FromSqrtPriceX96(sqrtPriceX96, s.stockIsCurrency0, s.stockDecimals);
   const [, oracleE8] = await ctx.pub.readContract({ address: s.stockOracle, abi: oracleAbi, functionName: "latestRoundData" });
   ctx.log(`pool price ${Number(poolE8) / 1e8} USD, oracle ${Number(oracleE8) / 1e8} USD`);
+  // quotes = the router swap simulated from the noise trader: SaucerSwap's QuoterV2 is not associated with
+  // our tokens (TOKEN_NOT_ASSOCIATED_TO_ACCOUNT), the trader is (see bot/src/chain/saucer.ts quoteSaucer)
+  const trader = ctx.w.noise.account.address;
   const quote = async (from: Address, to: Address, amountIn: bigint) =>
-    (await ctx.pub.simulateContract({ address: d.saucerswap.quoterV2, abi: quoterAbi, functionName: "quoteExactInput", args: [path(from, to), amountIn] })).result[0];
+    (
+      await ctx.pub.simulateContract({
+        account: trader,
+        address: d.saucerswap.swapRouter,
+        abi: routerAbi,
+        functionName: "exactInput",
+        args: [{ path: path(from, to), recipient: trader, deadline: BigInt(Math.floor(Date.now() / 1000) + 600), amountIn, amountOutMinimum: 0n }],
+      })
+    ).result;
   const buyOut = await quote(d.quoteToken, s.stockToken, 1_000n * QUOTE_UNIT);
   const sellOut = await quote(s.stockToken, d.quoteToken, STOCK_UNIT);
   ctx.log(`quote: $1,000 mUSDT -> ${Number(buyOut) / 1e8} m${s.ticker}; 1 m${s.ticker} -> ${Number(sellOut) / 1e6} mUSDT`);

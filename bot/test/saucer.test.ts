@@ -93,22 +93,25 @@ describe("SaucerSwap venue: units", () => {
 });
 
 describe("SaucerSwap venue: quoter / router / receipt", () => {
-  it("quotes via QuoterV2 with a native-unit path and returns canonical units", async () => {
-    const calls: { address: Address; args: readonly unknown[] }[] = [];
+  it("quotes by simulating the router swap from the trader (the quoter is not associated with our tokens)", async () => {
+    const TRADER = "0x00000000000000000000000000000000000000b0" as Address;
+    type Call = { account: Address; address: Address; functionName: string; args: readonly [{ path: string; recipient: Address; amountIn: bigint; amountOutMinimum: bigint; deadline: bigint }] };
+    const calls: Call[] = [];
     const publicClient = {
-      simulateContract: async (req: { address: Address; args: readonly unknown[] }) => {
+      simulateContract: async (req: Call) => {
         calls.push(req);
-        return { result: [123_45678901n, [], [], 0n] };
+        return { result: 123_45678901n };
       },
     } as unknown as VenuePublicClient;
     const venue = saucerVenue();
     // buy: quote in (unchanged), stock out (8 -> 18 decimals)
-    expect(await quoteSaucer({ venue, publicClient }, true, 1_000_000n)).toBe(123_45678901n * 10n ** 10n);
-    expect(calls[0]!.address).toBe(QUOTER);
-    expect(calls[0]!.args).toEqual([saucerPath(MUSDT, 3000, MNVDA), 1_000_000n]);
+    expect(await quoteSaucer({ venue, publicClient }, TRADER, true, 1_000_000n)).toBe(123_45678901n * 10n ** 10n);
+    expect(calls[0]).toMatchObject({ account: TRADER, address: ROUTER, functionName: "exactInput" });
+    expect(calls[0]!.args[0]).toMatchObject({ path: saucerPath(MUSDT, 3000, MNVDA), recipient: TRADER, amountIn: 1_000_000n, amountOutMinimum: 0n });
+    expect(calls[0]!.args[0].deadline > BigInt(Math.floor(Date.now() / 1000))).toBe(true);
     // sell: stock in (18 -> 8 decimals, truncated), quote out unchanged
-    expect(await quoteSaucer({ venue, publicClient }, false, 2n * 10n ** 18n + 5n)).toBe(123_45678901n);
-    expect(calls[1]!.args).toEqual([saucerPath(MNVDA, 3000, MUSDT), 2n * 10n ** 8n]);
+    expect(await quoteSaucer({ venue, publicClient }, TRADER, false, 2n * 10n ** 18n + 5n)).toBe(123_45678901n);
+    expect(calls[1]!.args[0]).toMatchObject({ path: saucerPath(MNVDA, 3000, MUSDT), amountIn: 2n * 10n ** 8n });
   });
 
   it("simulates exactInput with native amounts and the bot as recipient", async () => {

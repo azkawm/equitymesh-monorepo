@@ -8,7 +8,7 @@ import {
   type PrivateKeyAccount,
   type TransactionReceipt,
 } from "viem";
-import { erc20Abi, oracleAbi, saucerQuoterAbi, saucerRouterAbi, scaledUiAbi, v3PoolAbi } from "./abis";
+import { erc20Abi, oracleAbi, saucerRouterAbi, scaledUiAbi, v3PoolAbi } from "./abis";
 import type { VenuePublicClient } from "./clients";
 import type { SaucerVenueConfig } from "../config";
 import { fromCanonicalStock, priceE8FromSqrtPriceX96, toCanonicalStock } from "@equitymesh/core/price";
@@ -144,16 +144,36 @@ export async function readSaucerVenue(vc: SaucerVenueClients, bot: Address): Pro
   };
 }
 
-/** Exact-input quote from SaucerSwap's QuoterV2 (eth_call; it reverts internally like Uniswap's). */
-export async function quoteSaucer(vc: SaucerVenueClients, quoteToStock: boolean, amountIn: bigint): Promise<bigint> {
+/** A quote only reads: the deadline just has to be in the future for the router's check. */
+const QUOTE_DEADLINE_SEC = 600;
+
+/**
+ * Exact-input quote: the router swap itself, simulated (eth_call) from `trader`, with no minimum out.
+ *
+ * Not SaucerSwap's QuoterV2: on Hedera a contract must be associated with a token to receive it,
+ * the quoter receives the output for an instant, and it is not associated with tokens SaucerSwap
+ * has not listed (TOKEN_NOT_ASSOCIATED_TO_ACCOUNT for our mUSDT / stock). The router path sends the
+ * output straight to the trader, who is associated. `trader` must hold `amountIn` and have approved
+ * the router, which the bot has; a size above its balance fails, like the real swap would.
+ */
+export async function quoteSaucer(vc: SaucerVenueClients, trader: Address, quoteToStock: boolean, amountIn: bigint): Promise<bigint> {
   const { venue } = vc;
   const { result } = await vc.publicClient.simulateContract({
-    address: venue.deployment.saucerswap.quoterV2,
-    abi: saucerQuoterAbi,
-    functionName: "quoteExactInput",
-    args: [pathFor(venue, quoteToStock), nativeIn(venue, quoteToStock, amountIn)],
+    account: trader,
+    address: venue.deployment.saucerswap.swapRouter,
+    abi: saucerRouterAbi,
+    functionName: "exactInput",
+    args: [
+      {
+        path: pathFor(venue, quoteToStock),
+        recipient: trader,
+        deadline: BigInt(Math.floor(Date.now() / 1000) + QUOTE_DEADLINE_SEC),
+        amountIn: nativeIn(venue, quoteToStock, amountIn),
+        amountOutMinimum: 0n,
+      },
+    ],
   });
-  return canonicalOut(venue, quoteToStock, result[0]);
+  return canonicalOut(venue, quoteToStock, result);
 }
 
 /**

@@ -70,6 +70,18 @@ buffer refunded), 2 HTS token creations ($1 each, ~42 HBAR), 60 HBAR moved to th
 wallets for their own gas, contract deploys and the rest a few HBAR each. Hedera charges at least
 80% of a transaction's gas limit, so limits are estimate +30%.
 
+### What the first real deploy taught us (2026-12-06)
+
+- **Minting the position cannot be simulated.** The relay answers `INVALID_NFT_ID` to both `eth_estimateGas` and
+  `eth_call` for `mint`: the call mints the LP NFT and transfers it, and the simulator does not know the new serial.
+  The real transaction succeeds (783,932 gas). The `liquidity` step therefore sends with a fixed 2,000,000 gas limit
+  when the simulation fails with exactly that error.
+- **SaucerSwap's QuoterV2 cannot quote our tokens**: `TOKEN_NOT_ASSOCIATED_TO_ACCOUNT`. The quoter receives the
+  output for an instant and has no association (and no automatic associations) for unlisted tokens. `npm run smoke`
+  and the bot quote by simulating the router swap from an associated trader instead.
+- Actual cost: about 325 HBAR (pool creation fee ~215). Run the steps one at a time: `write` does not depend on
+  `liquidity` having succeeded, so do not loop over them blindly.
+
 ## SaucerSwap testnet contracts
 
 Factory 0.0.1197038, SwapRouter 0.0.1414040, QuoterV2 0.0.1390002, NonfungiblePositionManager

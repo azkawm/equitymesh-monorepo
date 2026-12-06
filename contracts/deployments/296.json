@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 3,
+  "venueType": "saucerswap-v2",
+  "chainId": 296,
+  "chainName": "Hedera Testnet",
+  "rpcAlias": "hedera_testnet",
+  "deployedAtBlock": 43993014,
+  "deployer": "0x247E2A6926d23C827676A4BD8fA0a8F750f01285",
+  "deployerAccountId": "0.0.11757587",
+  "bot": "0xd94C52bC2aBf91984b37A00C00cB77646edc47E0",
+  "noiseTrader": "0x4d75605E5774bF3b616378258678878c513Ae4f5",
+  "quoteToken": "0x0000000000000000000000000000000000b36856",
+  "quoteTokenId": "0.0.11757654",
+  "quoteSymbol": "mUSDT",
+  "quoteDecimals": 6,
+  "ethOracle": "0x2e91E078Aba10F45e16609b70b7c5222b2bA24CF",
+  "nativeSymbol": "HBAR",
+  "saucerswap": {
+    "factory": "0x00000000000000000000000000000000001243eE",
+    "swapRouter": "0x0000000000000000000000000000000000159398",
+    "quoterV2": "0x00000000000000000000000000000000001535B2",
+    "positionManager": "0x000000000000000000000000000000000013F618"
+  },
+  "lpFee": 3000,
+  "tickSpacing": 60,
+  "venueLimits": {
+    "paused": false,
+    "maxQuotePerSwap": "25000000000",
+    "maxStockPerSwap": "15277777776"
+  },
+  "tickers": [
+    "NVDA"
+  ],
+  "stocks": {
+    "NVDA": {
+      "ticker": "NVDA",
+      "stockToken": "0x0000000000000000000000000000000000b36858",
+      "stockTokenId": "0.0.11757656",
+      "stockSymbol": "mNVDA",
+      "stockDecimals": 8,
+      "stockOracle": "0x98A5f3f33Cb6479041b7f51C876873fFf8cB3a74",
+      "uiCompanion": "0x95587c18B5dFfC476262942642CDAe7986595282",
+      "pool": "0x024f7dF81b2E0fee0E0a04779a030742E29fa591",
+      "currency0": "0x0000000000000000000000000000000000b36856",
+      "currency1": "0x0000000000000000000000000000000000b36858",
+      "stockIsCurrency0": false,
+      "addedAtBlock": 43993014
+    }
+  }
+}

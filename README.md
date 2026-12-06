@@ -34,7 +34,7 @@ flowchart LR
     BOT["bot/<br/>monitor → strategy → risk → executor"] -->|"buy on the cheapest venue,<br/>sell on the richest"| U["Unichain Sepolia<br/>Router → PoolManager → Hook"]
     BOT --> B["Base Sepolia<br/>Router → PoolManager → Hook"]
     BOT --> S["Ethereum Sepolia<br/>Router → PoolManager → Hook"]
-    BOT -.->|"Hedera (pending)"| H["Hedera testnet<br/>SaucerSwap V2"]
+    BOT -->|"NVDA"| H["Hedera testnet<br/>SaucerSwap V2"]
     FEED["Price feed<br/>HTTP API + PriceOracle"] -->|"reference price"| BOT
     DEP[("contracts/deployments/*.json")] -.->|"addresses"| BOT
     BOT --> DB[("SQLite<br/>data/equitymesh.db")]
@@ -46,7 +46,7 @@ flowchart LR
 
 Live on **Base Sepolia, Unichain Sepolia and Ethereum Sepolia** (2026-12-04): one shared `EquityMeshHook` +
 `EquityMeshRouter` per chain and one mStock / mUSDT pool per stock ($500k per side). The team price feed's
-`PriceOracle` was added on the same chains on 2026-12-05. Hedera (SaucerSwap V2, NVDA) is built and waiting for HBAR.
+`PriceOracle` was added on the same chains on 2026-12-05. Hedera (SaucerSwap V2, NVDA) was deployed on 2026-12-06.
 
 | What | How it is deployed | Addresses |
 |---|---|---|
@@ -86,7 +86,7 @@ dry run, live trade, reset) is in [`bot/README.md`](bot/README.md#live-demo-run)
 |---|---|
 | Contracts (4 stocks / mUSDT), deployed on Base Sepolia, Unichain Sepolia, Sepolia | ✅ Live (2026-12-04) |
 | Price feed PriceOracle on the same chains | ✅ Deployed (2026-12-05) |
-| Hedera / SaucerSwap V2 venue (NVDA) | 🛠️ Code ready, deploy pending (HBAR) |
+| Hedera / SaucerSwap V2 venue (NVDA): HTS tokens, oracles, ERC-8056 companion, pool with $500k per side | ✅ Deployed (2026-12-06); dry run approved a Unichain → Hedera trade |
 | Indexer + read-only API | ✅ Done |
 | Deterministic arbitrage cycle in fork tests | 🧪 4 scenarios pass |
 | TypeScript bot | ✅ Live trade executed (2026-12-04); trading LIVE on the server since 2026-12-05 |
