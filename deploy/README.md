@@ -103,8 +103,9 @@ The deploy key is locked in the server's `~/.ssh/authorized_keys` to one command
 command="/opt/equitymesh/bin/deploy",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 ... equitymesh-github-deploy
 ```
 
-It cannot open a shell, read files or open tunnels; the script only accepts `deploy <40-hex sha>`
-of a commit on `main`. The script lives outside the repo so a commit cannot change what the key may
+It cannot open a shell, read files or open tunnels; the script only accepts `deploy <40-hex sha>` /
+`deploy-landing <40-hex sha>` of a commit on `main`, and `set-secret` / `unset-secret` for the two assistant
+settings (see "Chat assistant"). The script lives outside the repo so a commit cannot change what the key may
 run; after editing `deploy/deploy.sh`, install it by hand:
 `install -m 755 /opt/equitymesh/app/deploy/deploy.sh /opt/equitymesh/bin/deploy`.
 
@@ -196,6 +197,14 @@ off until it has a model key.
    ```
 
    Then `docker compose up -d api`.
+
+   **Or from GitHub, without logging in to the server** (only `OPENROUTER_API_KEY` and `OPENROUTER_MODEL`):
+   add the value as a repository secret with the same name (Settings → Secrets and variables → Actions), then
+   Actions → **server secrets** → Run workflow ([`server-secrets.yml`](../.github/workflows/server-secrets.yml)).
+   It sends the value over the deploy key's SSH session (stdin, never a command line) to
+   `deploy.sh set-secret <NAME>`, which writes it into `ops.env`, restarts the `api` and waits until it is
+   healthy. Choose `unset` to remove it again. The script accepts only those two names, so this route cannot
+   switch the bot to LIVE, start the noise trader or set `CONTROL_TOKEN`. Wallet keys never go into GitHub.
 2. **Accounts** (the password is typed without echo, 12+ characters):
 
    ```bash
