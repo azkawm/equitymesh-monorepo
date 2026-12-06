@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EquityMesh · Agentic Markets 2026</title>
+<!-- One self-contained file, works offline. Keys: arrows / space to move, F fullscreen, N speaker notes,
+     O overview, Home / End. Numbers on slide 04 are a snapshot of the public API (testnet), dated on the slide. -->
+<style>
+  :root {
+    --canvas: #050505;
+    --surface: #0f1113;
+    --surface-hi: #15353a;
+    --border: #26262a;
+    --border-strong: #3a3a40;
+    --text: #f5f5f4;
+    --muted: #a1a1a6;
+    --signal: #36dce4;
+    --blue: #548cff;
+    --sans: "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
+    --mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--canvas); color: var(--text); font-family: var(--sans); overflow: hidden; }
+
+  /* the stage is drawn at 1456 x 819 (16:9) and scaled to fit the window */
+  .viewport { position: fixed; inset: 0; display: grid; place-items: center; }
+  .stage { position: relative; width: 1456px; height: 819px; transform-origin: center; flex: none; }
+  .slide { position: absolute; inset: 0; padding: 62px 73px 0; background: var(--canvas); opacity: 0; visibility: hidden; transition: opacity .35s ease, visibility .35s; }
+  .slide.active { opacity: 1; visibility: visible; }
+  @media (prefers-reduced-motion: reduce) { .slide { transition: none; } }
+
+  /* shared slide parts */
+  .head { display: flex; justify-content: space-between; align-items: flex-start; }
+  h1 { font-size: 50px; font-weight: 700; letter-spacing: -0.5px; line-height: 1.1; }
+  .sub { margin-top: 14px; font-size: 25px; color: var(--muted); }
+  .logos { display: flex; align-items: center; gap: 36px; }
+  .logos .em { width: 76px; }
+  .logos .partner { width: 90px; height: 90px; background: #fff; display: grid; place-items: center; }
+  .logos .partner img { width: 90px; height: 90px; display: block; }
+  .foot { position: absolute; left: 73px; right: 73px; bottom: 36px; border-top: 1px solid var(--border-strong); padding-top: 18px; display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); }
+  .foot b { color: var(--muted); font-weight: 700; }
+  .source { position: absolute; left: 73px; bottom: 94px; font-size: 14px; color: var(--muted); }
+  .eyebrow { font-size: 18px; font-weight: 700; letter-spacing: .5px; color: var(--signal); text-transform: uppercase; }
+  .cyan { color: var(--signal); }
+  .muted { color: var(--muted); }
+
+  /* 01 title */
+  .title { padding-top: 78px; }
+  .title h1 { margin-top: 140px; font-size: 92px; letter-spacing: -1px; }
+  .title .lead { margin-top: 40px; font-size: 38px; line-height: 1.32; max-width: 680px; }
+  .title .sub { margin-top: 26px; font-size: 28px; max-width: 660px; line-height: 1.32; }
+  .title .rule { position: absolute; left: 75px; top: 670px; width: 626px; border-top: 1px solid var(--border-strong); }
+  .title .big-em { position: absolute; left: 943px; top: 266px; width: 384px; }
+
+  /* 02 market */
+  .market { display: grid; grid-template-columns: 1fr 1fr; margin-top: 80px; }
+  .market .left { padding-right: 40px; }
+  .market .right { border-left: 1px solid var(--border-strong); padding-left: 48px; height: 376px; }
+  .stat { font-size: 86px; font-weight: 700; letter-spacing: -1px; line-height: 1; }
+  .market .left h3 { margin-top: 34px; font-size: 34px; }
+  .market .left p:not(.stat) { margin-top: 18px; font-size: 26px; color: var(--muted); }
+  .market .right p.k { margin-top: 26px; font-size: 30px; color: var(--muted); }
+  .market .row2 { margin-top: 44px; border-top: 1px solid var(--border-strong); padding-top: 26px; display: grid; grid-template-columns: 214px 1fr; align-items: start; }
+  .market .row2 .stat { font-size: 70px; }
+  .market .row2 p:not(.stat) { font-size: 25px; color: var(--muted); line-height: 1.25; }
+
+  /* 03 problem table */
+  table { width: 100%; border-collapse: collapse; margin-top: 56px; font-size: 25px; }
+  th { text-align: left; color: var(--signal); font-weight: 700; padding: 0 0 14px; border-bottom: 1px solid var(--border-strong); }
+  td { padding: 20px 20px 26px 0; border-bottom: 1px solid var(--border-strong); vertical-align: top; line-height: 1.25; }
+  td:first-child { font-weight: 700; width: 314px; }
+  td:nth-child(2) { color: var(--muted); width: 496px; }
+
+  /* 04 solution */
+  .solution { display: grid; grid-template-columns: 595px 1fr; gap: 82px; margin-top: 58px; }
+  .steps li { list-style: none; display: grid; grid-template-columns: 88px 1fr; padding: 16px 0 18px; border-bottom: 1px solid var(--border-strong); }
+  .steps li:first-child { padding-top: 0; }
+  .steps li:last-child { border-bottom: 0; }
+  .steps .n { color: var(--signal); font-size: 22px; font-weight: 700; padding-top: 4px; }
+  .steps h3 { font-size: 31px; }
+  .steps p { margin-top: 6px; font-size: 22px; color: var(--muted); }
+  .result { background: var(--surface); border: 1px solid var(--border-strong); padding: 32px 32px 30px; height: 444px; }
+  .result .pair { display: grid; grid-template-columns: 1fr 1fr; margin-top: 30px; }
+  .result .v { font-size: 56px; font-weight: 700; }
+  .result .l { margin-top: 14px; font-size: 22px; color: var(--muted); }
+  .result .bar { margin-top: 22px; height: 12px; background: var(--text); }
+  .result .bar.after { background: var(--signal); }
+  .result h3 { margin-top: 36px; font-size: 27px; }
+  .result .meta { margin-top: 14px; font-size: 19px; color: var(--muted); line-height: 1.4; }
+
+  /* 05 architecture */
+  .arch { position: absolute; left: 0; top: 0; width: 1456px; height: 819px; }
+  .arch .group { position: absolute; border: 1px solid var(--border-strong); }
+  .arch .label { position: absolute; font-size: 17px; font-weight: 700; letter-spacing: .5px; color: var(--signal); }
+  .arch .box { position: absolute; background: var(--surface); border: 1px solid var(--border-strong); display: grid; place-items: center; text-align: center; font-size: 19px; font-weight: 700; line-height: 1.25; }
+  .arch .box small { display: block; font-size: 15px; font-weight: 400; color: var(--muted); }
+  .arch .box.ai { background: var(--surface-hi); border-color: var(--signal); color: var(--signal); }
+  .arch .box.ai small { color: #9fe9ec; }
+  .arch svg { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+  .arch .note { position: absolute; font-size: 14px; color: var(--muted); }
+
+  /* 06 tech */
+  .tech { display: grid; grid-template-columns: repeat(3, 1fr); gap: 42px; margin-top: 66px; }
+  .tech h2 { font-size: 34px; color: var(--signal); padding-bottom: 20px; border-bottom: 1px solid var(--border-strong); }
+  .tech li { list-style: none; padding: 16px 0 14px; border-bottom: 1px solid var(--border-strong); }
+  .tech li:last-child { border-bottom: 0; }
+  .tech b { display: block; font-size: 27px; }
+  .tech span { display: block; margin-top: 3px; font-size: 20px; color: var(--muted); }
+
+  /* 07 business */
+  .biz { display: grid; grid-template-columns: 578px 1fr; gap: 52px; margin-top: 62px; }
+  .biz .who h2 { margin-top: 26px; font-size: 48px; }
+  .biz .who p.l { margin-top: 26px; font-size: 29px; color: var(--muted); line-height: 1.3; padding-bottom: 38px; border-bottom: 1px solid var(--border-strong); }
+  .biz .who h4 { margin-top: 26px; font-size: 23px; }
+  .biz .who p:not(.eyebrow) { font-size: 24px; color: var(--muted); margin-top: 6px; }
+  .biz .who p.partners { margin-top: 30px; font-size: 21px; }
+  .biz .money { background: var(--surface); border: 1px solid var(--border-strong); padding: 26px 32px; height: 462px; }
+  .biz .money li { list-style: none; padding: 22px 0 18px; border-bottom: 1px solid var(--border-strong); }
+  .biz .money li:last-child { border-bottom: 0; }
+  .biz .money b { display: block; font-size: 33px; }
+  .biz .money span { display: block; margin-top: 8px; font-size: 22px; color: var(--muted); }
+
+  /* 08 roadmap */
+  .road { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin-top: 98px; position: relative; }
+  .road::before { content: ""; position: absolute; left: 0; right: 0; top: 6px; border-top: 2px solid var(--border-strong); }
+  .road .dot { position: relative; width: 14px; height: 14px; background: var(--blue); }
+  .road .dot.now { background: var(--signal); }
+  .road h2 { margin-top: 34px; font-size: 44px; }
+  .road h3 { margin-top: 30px; font-size: 30px; }
+  .road p { margin-top: 26px; font-size: 25px; color: var(--muted); line-height: 1.3; padding-right: 40px; }
+  .next { position: absolute; left: 73px; right: 73px; top: 622px; height: 98px; background: var(--surface-hi); display: flex; align-items: center; padding: 0 24px; font-size: 32px; font-weight: 700; color: var(--signal); }
+
+  /* speaker notes, counter, overview */
+  .notes { position: fixed; left: 0; right: 0; bottom: 0; max-height: 40vh; overflow: auto; background: rgba(15,17,19,.97); border-top: 1px solid var(--border-strong); padding: 18px 28px 22px; font-size: 17px; line-height: 1.55; display: none; z-index: 5; }
+  .notes.on { display: block; }
+  .notes h4 { font-size: 13px; letter-spacing: .5px; text-transform: uppercase; color: var(--signal); margin-bottom: 6px; }
+  /* shown at the start and while the mouse moves, then fades so it never sits on a slide */
+  .hint { position: fixed; right: 16px; top: 12px; font: 12px var(--mono); color: #8a8a90; background: rgba(5,5,5,.85); padding: 4px 8px; z-index: 4; transition: opacity .4s; }
+  .hint.off { opacity: 0; }
+  .overview { position: fixed; inset: 0; background: var(--canvas); overflow: auto; padding: 32px; display: none; z-index: 6; }
+  .overview.on { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 22px; align-content: start; }
+  .thumb { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--border-strong); cursor: pointer; background: var(--canvas); color: var(--text); font: inherit; text-align: left; padding: 0; }
+  .thumb:hover, .thumb:focus-visible { border-color: var(--signal); outline: none; }
+  .thumb.current { border-color: var(--signal); }
+  .thumb .slide { opacity: 1; visibility: visible; transform-origin: top left; width: 1456px; height: 819px; transition: none; }
+  .thumb .num { position: absolute; right: 8px; bottom: 6px; font: 13px var(--mono); color: var(--muted); background: var(--canvas); padding: 0 4px; z-index: 2; }
+</style>
+</head>
+<body>
+<div class="viewport">
+<main class="stage" id="stage" aria-live="polite">
+
+  <!-- 01 -->
+  <section class="slide title" aria-label="1 of 8: EquityMesh" data-notes="EquityMesh, built for ETHGlobal Agentic Markets 2026. One line: we help new issuers of tokenized stocks keep one price across chains, using an agent that watches the pools, trades the gap when it pays, and reports every decision.">
+    <p class="eyebrow">ETHGlobal Agentic Markets 2026</p>
+    <h1>EquityMesh</h1>
+    <p class="lead">AI for seamless tokenized stock liquidity management cross-chain</p>
+    <p class="sub">We help new issuers manage price gaps across chains.</p>
+    <div class="rule"></div>
+    <svg class="big-em" viewBox="0 0 443 286" role="img" aria-label="EquityMesh logo"><path d="M0 0H182L293 117L394 0H443V286H374V119L293 211L207 120V172H63V223H245V286H0Z M63 61V109H199L153 61Z" fill="#36DCE4"/></svg>
+  </section>
+
+  <!-- 02 -->
+  <section class="slide" aria-label="2 of 8: Tokenized stocks are already growing" data-notes="Tokenized stocks are not a thought experiment any more. Ondo alone passed one billion dollars of TVL in May 2026 and lists more than 450 stocks and ETFs, and IOSCO counts more than 72 ledgers in financial services. The point for us: new issuers will arrive, and their tokens will trade on more than one chain.">
+    <div class="head"><div><h1>Tokenized stocks are already growing</h1><p class="sub">New issuers will need markets that can handle real trading demand</p></div><div class="logos" data-logos></div></div>
+    <div class="market">
+      <div class="left"><p class="stat cyan">$1B+</p><h3>Ondo Stocks TVL</h3><p>Reached in May 2026</p></div>
+      <div class="right">
+        <p class="stat">450+</p><p class="k">Stocks and ETFs on Ondo</p>
+        <div class="row2"><p class="stat">72+</p><p>Ledgers used in financial services<br>Across tokenization and other uses</p></div>
+      </div>
+    </div>
+    <p class="source">Sources: Ondo Finance, May and Oct 2026; IOSCO 2025, citing WEF (May 2025). TVL is for one provider.</p>
+    <div class="foot"><b>EquityMesh</b><span>02</span></div>
+  </section>
+
+  <!-- 03 -->
+  <section class="slide" aria-label="3 of 8: The problem is split liquidity" data-notes="The same token on several chains means several separate markets. Local demand moves each pool on its own, so prices drift apart. Walk the table row by row: the cost of doing nothing in the middle, what an issuer needs on the right. The last two rows are why this has to be automated, with limits and a record.">
+    <div class="head"><div><h1>The problem is split liquidity</h1><p class="sub">When the same token trades on different chains, local demand can move prices apart</p></div><div class="logos" data-logos></div></div>
+    <table>
+      <thead><tr><th>Pain point</th><th>If nothing changes</th><th>What issuers need</th></tr></thead>
+      <tbody>
+        <tr><td>Uneven liquidity</td><td>Higher cost for the same order.</td><td>More consistent execution.</td></tr>
+        <tr><td>Inventory in the wrong place</td><td>Extra capital or missed trades.</td><td>Inventory where demand is.</td></tr>
+        <tr><td>Price gaps</td><td>Fees and delays can slow correction.</td><td>Trades that account for costs.</td></tr>
+        <tr><td>Manual work</td><td>More checks as new chains are added.</td><td>Automated decisions with clear limits.</td></tr>
+        <tr><td>Limited control</td><td>Hard to track costs and risk.</td><td>A clear record of decisions and results.</td></tr>
+      </tbody>
+    </table>
+    <p class="source">Source: IOSCO, Tokenization of Financial Assets (2025), p. 51. Outcomes are goals to test.</p>
+    <div class="foot"><b>EquityMesh</b><span>03</span></div>
+  </section>
+
+  <!-- 04 -->
+  <section class="slide" aria-label="4 of 8: Our solution, an AI liquidity agent" data-notes="Four steps, every 15 seconds: watch the pools on every chain, decide a trade size or wait, check costs and the risk limits before signing, and record the decision either way. The result box is the live testnet bot so far: 278 trades, the average gap between the cheapest and the richest pool went from 3.22% to 1.07% after a trade, and 277 of 278 trades went through. These are testnet tokens; the gaps come from our own noise trader, so this shows the mechanism, not real profit.">
+    <div class="head"><div><h1>Our solution: an AI liquidity agent</h1><p class="sub">One tool to monitor markets and choose actions within an issuer&rsquo;s risk limits</p></div><div class="logos" data-logos></div></div>
+    <div class="solution">
+      <ol class="steps">
+        <li><span class="n">01</span><div><h3>Watch</h3><p>See prices, depth and inventory in one place.</p></div></li>
+        <li><span class="n">02</span><div><h3>Decide</h3><p>Choose a trade size, or wait.</p></div></li>
+        <li><span class="n">03</span><div><h3>Act</h3><p>Check costs and the issuer&rsquo;s risk limits.</p></div></li>
+        <li><span class="n">04</span><div><h3>Report</h3><p>Track decisions, costs and trade results.</p></div></li>
+      </ol>
+      <div class="result">
+        <p class="eyebrow">Testnet results so far</p>
+        <div class="pair">
+          <div><p class="v">3.22%</p><p class="l">Before</p><div class="bar" style="width: 243px"></div></div>
+          <div><p class="v cyan">1.07%</p><p class="l">After</p><div class="bar after" style="width: 81px"></div></div>
+        </div>
+        <h3>Average price gap, before and after a trade</h3>
+        <p class="meta">278 live trades on 4 testnets, 99.6% went through.<br>Public API, 6 Dec 2026. Testnet tokens; gaps opened by our own noise trader.</p>
+      </div>
+    </div>
+    <div class="foot"><b>EquityMesh</b><span>04</span></div>
+  </section>
+
+  <!-- 05 -->
+  <section class="slide" aria-label="5 of 8: How the agent connects to the blockchain" data-notes="Left: the trading bot. Every cycle it reads the price feed and the pools, the strategy sizes a trade net of fees, fixed risk checks approve or reject it, and the executor signs the swaps: through our router and the Uniswap v4 hook on the EVM testnets, and through SaucerSwap V2 for NVDA on Hedera. Every cycle and swap lands in SQLite, which the API and dashboard read. The AI is the assistant at the bottom: it reads that same API to answer questions, and can propose a settings change, like a minimum profit, a minimum gap or pausing a chain. Nothing changes until an operator confirms it; then it goes through the control API inside hard limits.">
+    <div class="head"><div><h1>How the agent connects to the blockchain</h1><p class="sub">A fixed-rule bot trades; the AI assistant tunes it, with an operator&rsquo;s OK</p></div><div class="logos" data-logos></div></div>
+    <div class="arch" aria-hidden="true">
+      <span class="label" style="left:73px;top:218px">TRADING BOT (FIXED RULES)</span>
+      <span class="label" style="left:985px;top:218px">ON-CHAIN</span>
+      <div class="group" style="left:73px;top:244px;width:852px;height:290px"></div>
+      <div class="group" style="left:985px;top:244px;width:398px;height:290px"></div>
+
+      <div class="box" style="left:97px;top:268px;width:180px;height:78px"><div>Monitor<small>prices &amp; balances</small></div></div>
+      <div class="box" style="left:305px;top:268px;width:180px;height:78px"><div>Strategy<small>size, net of fees</small></div></div>
+      <div class="box" style="left:513px;top:268px;width:180px;height:78px"><div>Risk checks<small>hard limits</small></div></div>
+      <div class="box" style="left:721px;top:268px;width:180px;height:78px"><div>Executor<small>signs swaps</small></div></div>
+      <div class="box" style="left:97px;top:432px;width:180px;height:78px"><div>Price feed</div></div>
+      <div class="box" style="left:305px;top:432px;width:388px;height:78px"><div>Bot settings<small>min profit, min gap, paused chains</small></div></div>
+
+      <div class="box" style="left:1009px;top:268px;width:350px;height:62px"><div>EquityMesh Router</div></div>
+      <div class="box" style="left:1009px;top:356px;width:350px;height:62px"><div>PoolManager + Hook<small>Uniswap v4, 3 EVM testnets</small></div></div>
+      <div class="box" style="left:1009px;top:446px;width:350px;height:62px"><div>SaucerSwap V2<small>Hedera, NVDA</small></div></div>
+
+      <div class="box ai" style="left:305px;top:612px;width:304px;height:74px"><div>AI assistant<small>OpenRouter model</small></div></div>
+      <div class="box" style="left:649px;top:612px;width:256px;height:74px"><div>API / Dashboard</div></div>
+      <div class="box" style="left:985px;top:612px;width:398px;height:74px"><div>SQLite / Indexer<small>swaps and the bot&rsquo;s cycles</small></div></div>
+
+      <svg viewBox="0 0 1456 819" width="1456" height="819">
+        <defs>
+          <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#36dce4"/></marker>
+          <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8a8a90"/></marker>
+        </defs>
+        <g fill="none" stroke-width="2">
+          <path d="M277 307H303" stroke="#36dce4" marker-end="url(#a)"/>
+          <path d="M485 307H511" stroke="#36dce4" marker-end="url(#a)"/>
+          <path d="M693 307H719" stroke="#36dce4" marker-end="url(#a)"/>
+          <path d="M187 432V348" stroke="#8a8a90" marker-end="url(#g)"/>
+          <path d="M395 432V348" stroke="#8a8a90" marker-end="url(#g)"/>
+          <path d="M603 432V348" stroke="#8a8a90" marker-end="url(#g)"/>
+          <path d="M901 299H1007" stroke="#36dce4" marker-end="url(#a)"/>
+          <path d="M811 346V477H1007" stroke="#36dce4" marker-end="url(#a)"/>
+          <path d="M1184 330V354" stroke="#36dce4" marker-end="url(#a)"/>
+          <path d="M1184 534V610" stroke="#8a8a90" marker-end="url(#g)"/>
+          <path d="M985 649H907" stroke="#36dce4" marker-end="url(#a)"/>
+          <path d="M649 649H611" stroke="#36dce4" marker-end="url(#a)"/>
+          <path d="M457 612V512" stroke="#36dce4" stroke-dasharray="6 5" marker-end="url(#a)"/>
+        </g>
+      </svg>
+      <span class="note" style="left:470px;top:548px;width:260px">proposes a change; an operator confirms; sent through the control API</span>
+      <span class="note" style="left:1196px;top:560px">swaps</span>
+    </div>
+    <div class="foot"><b>EquityMesh</b><span>05</span></div>
+  </section>
+
+  <!-- 06 -->
+  <section class="slide" aria-label="6 of 8: The technology behind EquityMesh" data-notes="Four testnets are live: Base Sepolia, Ethereum Sepolia and Unichain Sepolia with our Uniswap v4 hook and router, and Hedera, where NVDA trades on a SaucerSwap V2 pool. Contracts are Solidity with Foundry, tested on Anvil forks. The bot, indexer and dashboard are TypeScript with viem, SQLite holds the data, Next.js serves the dashboard and landing page, and the assistant talks to its model through OpenRouter.">
+    <div class="head"><div><h1>The technology behind EquityMesh</h1><p class="sub">Testnet contracts and the same backend for monitoring, decisions and execution</p></div><div class="logos" data-logos></div></div>
+    <div class="tech">
+      <div><h2>Blockchain</h2><ul><li><b>Base Sepolia</b></li><li><b>Ethereum Sepolia</b></li><li><b>Unichain Sepolia</b></li><li><b>Hedera Testnet</b><span>NVDA pool live</span></li></ul></div>
+      <div><h2>Smart contracts</h2><ul><li><b>Uniswap v4</b><span>Pools, hook and router</span></li><li><b>Solidity / Foundry</b><span>Contracts and tests</span></li><li><b>Anvil</b><span>Local fork testing</span></li><li><b>SaucerSwap v2</b><span>Hedera integration</span></li></ul></div>
+      <div><h2>Backend &amp; app</h2><ul><li><b>TypeScript / viem</b><span>Bot and RPC calls</span></li><li><b>OpenRouter</b><span>Model for the AI assistant</span></li><li><b>SQLite</b><span>Database for storing indexed data</span></li><li><b>Next.js</b><span>Dashboard and landing page</span></li></ul></div>
+    </div>
+    <div class="foot"><b>EquityMesh</b><span>06</span></div>
+  </section>
+
+  <!-- 07 -->
+  <section class="slide" aria-label="7 of 8: A B2B product for new token issuers" data-notes="Who pays: new token issuers that hold the assets and trading capital and plan to list on more than one venue, starting with regional issuers outside the US. The people using it every day are their treasury teams and market makers; tokenization platforms and brokers are the sales channel. Revenue: a setup fee for mapping assets and policy, a monthly subscription for monitoring, the AI, risk checks and reports, and enterprise plans for custom work.">
+    <div class="head"><div><h1>A B2B product for new token issuers</h1><p class="sub">Start with regional issuers outside the US that need help running markets</p></div><div class="logos" data-logos></div></div>
+    <div class="biz">
+      <div class="who">
+        <p class="eyebrow">Who pays</p>
+        <h2>Token issuers</h2>
+        <p class="l">New issuers with assets, trading capital and plans for more than one venue.</p>
+        <h4>Daily users</h4>
+        <p>Treasury teams and market makers.</p>
+        <p class="partners">Sales partners: tokenization platforms and brokers.</p>
+      </div>
+      <div class="money">
+        <p class="eyebrow">How we make money</p>
+        <ul>
+          <li><b>Setup fee</b><span>Asset mapping, policy and onboarding.</span></li>
+          <li><b class="cyan">Monthly subscription</b><span>Monitoring, AI, risk checks and reports.</span></li>
+          <li><b>Enterprise plans</b><span>Custom integrations, support and features.</span></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot"><b>EquityMesh</b><span>07</span></div>
+  </section>
+
+  <!-- 08 -->
+  <section class="slide" aria-label="8 of 8: Our plan to reach the market by 2030" data-notes="First half of 2027: finish the MVP and turn issuer conversations into paid pilots. Then build reusable APIs and SDKs, offer subscriptions and white-label tools, and enter Asia. By 2029 to 2030, local markets, currencies and stock events across Asia, Africa and Latin America. The ask today: an introduction to a real issuer and its market maker for a pilot.">
+    <div class="head"><div><h1>Our plan to reach the market by 2030</h1><p class="sub">Start with a small pilot, prove the value, then grow through partners</p></div><div class="logos" data-logos></div></div>
+    <div class="road">
+      <div><div class="dot now"></div><h2 class="cyan">H1 2027</h2><h3>Pilot &amp; MVP</h3><p>Finish the MVP. Find issuer partners and aim for paid pilot contracts.</p></div>
+      <div><div class="dot"></div><h2>H2 2027 to 2028</h2><h3>Integrate &amp; expand</h3><p>Build reusable APIs and SDKs. Offer subscriptions and white-label tools. Enter Asia.</p></div>
+      <div><div class="dot"></div><h2>2029 to 2030</h2><h3>Regional growth</h3><p>Support local markets, currencies and stock events. Expand in Asia, Africa and Latin America.</p></div>
+    </div>
+    <div class="next">Our next step: test with a real issuer and its market maker</div>
+    <div class="foot"><b>EquityMesh</b><span>08</span></div>
+  </section>
+
+</main>
+</div>
+
+<aside class="notes" id="notes" aria-label="Speaker notes"><h4 id="notes-title">Notes</h4><p id="notes-text"></p></aside>
+<nav class="overview" id="overview" aria-label="All slides"></nav>
+<p class="hint" id="hint">1 / 8 · ← → move · N notes · O overview · F fullscreen</p>
+
+<script>
+  // logos for every slide header: the EM mark and the partner mark (taken from the original PDF deck)
+  const EM = '<svg class="em" viewBox="0 0 443 286" aria-hidden="true"><path d="M0 0H182L293 117L394 0H443V286H374V119L293 211L207 120V172H63V223H245V286H0Z M63 61V109H199L153 61Z" fill="#36DCE4"/></svg>';
+  const PARTNER = '<span class="partner"><img alt="" src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAASABIAAD/4QCARXhpZgAATU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAABIAAAAAQAAAEgAAAABAAOgAQADAAAAAQABAACgAgAEAAAAAQAAAPCgAwAEAAAAAQAAAPAAAAAA/+0AOFBob3Rvc2hvcCAzLjAAOEJJTQQEAAAAAAAAOEJJTQQlAAAAAAAQ1B2M2Y8AsgTpgAmY7PhCfv/AABEIAPAA8AMBIgACEQEDEQH/xAAfAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR8CQzYnKCCQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/xAAfAQADAQEBAQEBAQEBAAAAAAAAAQIDBAUGBwgJCgv/xAC1EQACAQIEBAMEBwUEBAABAncAAQIDEQQFITEGEkFRB2FxEyIygQgUQpGhscEJIzNS8BVictEKFiQ04SXxFxgZGiYnKCkqNTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqCg4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2dri4+Tl5ufo6ery8/T19vf4+fr/2wBDAAEBAQEBAQIBAQIDAgICAwQDAwMDBAYEBAQEBAYHBgYGBgYGBwcHBwcHBwcICAgICAgJCQkJCQsLCwsLCwsLCwv/2wBDAQICAgMDAwUDAwULCAYICwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwv/3QAEAA//2gAMAwEAAhEDEQA/AP7+KKKKACiiigAooooAKKKKACiiigAopMiloAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooA//0P7+KKKKACiiigAooooAKKKKACqt7cwWVrJeXTiOKJS7sxwFVRkkn0Aq1Xm3xkVn+EfimNDgtpF6B/35escRUdOlOouib+5G2HpKpVhTbtdpfez5V8B/8FF/2WPiD4+fwBo+tva3TSGKC5vY/s9pcMDgCOVjjJ/h3Bd3avu2ORHAcEcjPHvX8I8QLRKGIIIHB+lfpD+yj/wUf+K3wA+zeEPG5k8UeFI8IIZX/wBLtU6fuZG6qP8Anm5x6Fa/nbhLx0VWu6GfU1FN6TgnZeUlq/mvmup/TPGX0ep0KCxHD1VzaWtObV33cZaK/wDdfyfQ/qdyD0orxL4G/H/4VftB+Fh4t+F+rR38ICiaE/JcW7n+GWM/Mp9Ox7EivbAynoa/ofC4qjiaUa+HmpQlqmndNeTR/NGKwlfDVZUMTTcJxdnGSaafmmLRRRXQc4UUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAf/9H+/iiiigAooooAKKKKACiiigArzv4vf8kp8Tf9gq9/9EvXoledfF//AJJP4n/7BN7/AOiXrmxv+71f8MvyZ1YH/eaX+Jfmj+IOJwsK/QUPKSMCqsRJiXPoKXetf5uyj7x/qbFaI7v4d/E7x98I/FEHjT4carcaRqVvjbNbtjcP7rqfldT3VgRX9A/7J3/BVPwb8SZrTwN8elg8N63JiNNQBxYXLdPmJ/1LH3JTPQjpX83O9qRjvUq3Q19twhx5mvD9a+Enek94S1i/l0fmtfXY+D428N8n4motY2ny1UvdqR0nH/5JeT07W3P7xYLq3nhW4hkV0cBlZTkEHoQR1BqyCDyK/km/ZT/4KEfGD9mmSDw3fSN4h8JqQG025f54FJ5NvIclD32nKH0HWv6T/wBnj9qH4O/tK+Gjr3wz1NZpogDc2M3yXdsT2kjyTj0YEqexr+tuDfEXK+IIKnSlyV+sJPX/ALdf2l6a90j+LeOvC7OeGajqV4e0w99KkVp6SWri/XR9Gz6LopgkU9DTgc8ivvz82FooooAKKKKACiiigAooooAKKKKACiiigD//0v7+KKKKACiiigAooooAKKKKACvOfjB/ySfxP/2Cb3/0S9ejV518X/8AklHiYf8AUJvf/RL1zY3/AHer/hf5M6sD/vNL/EvzP4conJjUjuBTqghYCJM/3RT2f0r/ADhlH3j/AFSitCSo94INW9MsNQ1rVLbRdKiae7u5UhhiX7zySMFVR7kkAUazpWq+HdWuNB8QWs1jfWkjRT29whjljdeoZWAINaKhNx9pyvl2v0v2v3J9rTVT2Tkua17X1t3t28yhXS+DvG3i74deI7fxd4E1O40nVLU7orm2co6+3HUHup4PcVyjSc8GoXck8GrpVZ0pqdOTUls1umOtQp1qcqVWKlGSs01dNdmnuj+iH9kn/grToXihrXwH+0usWk35wketxDFrM3/TdB/qmPdh8nf5a/bLT9V0zVLGLUdMuI7m3nQSRyxMHR0PQhhkEH1FfwTt8xyef619qfsr/t2/Gr9lm+j03Rp/7Z8Ms+ZtHvHJjUHqYH5MLfTKnupr+gOCvGqtQ5cJn15w2VRfEv8AEvtLzWvqfzLx/wDR8o4jnx3DXuT3dJv3X/gb+F+T93zif2KAgjIpa+UP2Zv2x/gn+1FoYuPAOoeVqsKB7rSrrCXcGep29HTP8aZX1weK+qlmRhkV/SmAzDDY2hHE4Sop05bNO6P5LzHLcVl+InhMbSdOpHRxkrNf10fXoS0UgORkUtdhxBRRRQAUUUUAFFFFABRRRQB//9P+/iiiigAooooAKKKKACiiigArzn4v/wDJKPE5/wCoTe/+iXr0auA+K+D8L/EYPfS7z/0U1c2N/wB3qf4X+R1YH/eaX+JfmfwwRtiNM/3RT/MX/P8A+qqKPmJMelOy1f5yyWp/qso6HqXwTfPxp8H/APYc07/0ojr+s/8Aah/Yl+C37VGlt/wl9p9g1uNCtvq9mAlzHjoH4xKn+y+fYg81/JX8EmC/Gnwfn/oOad/6Ux1/cuBnOa/pLwQy7DY/LMwwuMpqdNyhdNXXwv8AHs1sfyb9IfNMZlucZZjMDVlTqxhO0ouz+Jfeu62fU/jZ/ag/Yk+Nf7K+pSTeLLQ6l4faTZb6xaKTbsD0Eg5MT/7LcHsxr4/BB6V/ejrOiabr+mzaPrNtFd2lyhjmgnQSRyI3VWVgQQe4Nfhl+17/AMEjNN1J7nx5+y4yWVzgyS6DM+IHPf7PI33D/sOdvoV6V5vGvgrWw3NjMjbqQ3dN/Ev8L+16b+p7Ph79ILD4rkwPEiVOpsqq+B/419h+a93vyn8/RcCo2bJ9q2vFPhjxL4H1+58LeM9PuNK1Ozcxz2t1GY5UYeqnt6Hoe1c6ZQVOK/BKlGVOThOLTWjv3P6do1IVYRqUpJxaumndNPqn1RueHvEfiHwfrlt4m8K3s2m6hZuJILm3cxyxsO6spBH51+737I//AAV2t5mtfAn7UyiJ+IotfgT5TnAH2mJeh9ZEGO5Uda/AHzPrULfN1r6nhbjDM8hr+1wNS0XvF/DL1X6rU+R4y4AyfibDewzKleS+Ga0nH0fbvF3T7H98fh/xJoHijR7fXfDd5Df2N0gkhuLdxJFIh6FWXII+lbtfxa/sw/tpfGz9lXVQfA179s0WR91zo92S1rJnqV5zE5/vJj3Br+nL9lb9u74I/tUaYlr4aujpniKNN1xo14wW4XA5MR4EyD+8vIH3gK/q3g3xMy3PUqMn7LEfyN7v+6+vppLy6n8SeIHg9nPDLliEvbYX/n5FfCv78deX11j530PtiiojKANxHvUgORmv0i5+SC0UUUAFFFFABRRRQB//1P7+KKKKACiiigAooooAKKKKACuA+K3Pwx8R/wDYLvP/AEU1d/XA/FUZ+GHiM/8AULvP/RLVz4v+BU/wv8jqwX+8U/8AEvzP4T4f9Un+7T/MX/P/AOqqkBBhQewqRm21/nPOPvM/1cUT1P4KEN8afB3trmnf+lEdf3Or3+tfws/BJ8/GvwcP+o5pv/pTHX90y9x71/T3gCv9jx3+KH5M/jv6TytmGXf4J/8ApSHVDJFvOamor+gj+XT5c/aS/ZC+DH7Ufh7+yviRYAXsKFbTU7bEd5bn/ZfB3LnqjZU+mea/mR/aw/4J+fGz9lu7n1m4hOv+FA37vV7NDtjU9BcRjJib35Q9m7V/YjVO+sLTUrWSyvY1lhmUo6OoZWU9QQeCD6Gvz/jHw5yvP4upUj7Ov0nFa/8Aby+0vufZo/UeAfFnOeF5qnSl7XDdaUnp5uD+y/S6fVM/gKzk4FJuwMkV/SJ+1/8A8EjfCXjdrrx7+zW0Wg6ucvLpEny2Nw3X903/ACxY+nKH/Z61/PB8QPAXjj4VeKLrwX8RdKudI1SzOJbe5Qq/1HZlPZlJU9jX8p8U8D5pkNXkxdO8HtNaxfz6Pydmf3BwP4jZNxRQ58BUtVS96nLScfl1XmrrvZ6HMeZ/n/IqfTNW1TRdSg1jRrmW0urVxJDNC5jkjcdCrLhlI9RV7wz4b8SeNNdt/C/g/T7jVNRum2xW1rG0srn2VQT9fSv2p/Ze/wCCOHiXxM9t4s/aYvzpNm2HGj2Dhrp16gSzDKR+6puPuKx4b4UzXOKyhl1Juz1ltGPrLp8tex2cX8b5Fw9h3PN66V1pD4py8lHz7uy7s+of+CWX7avxe/aDn1n4V/FaM6pJ4fs47mLWQMO6lwvlXGPlLkHKsMFgDnOM1+0oxjivLfhX8GPhn8FfC8fg74XaPbaNpyYJjt0wZGAxudjlnY92Yk16lX9p8MZdjcDltLC4+v7WrFay/JX3dtrvVn+dPGObZdmWb18blWF9hQk1aHbTV2Wi5nryrRXsgooor3z5gKKKKACiiigD/9X+/iiiigAooooAKKKKACiiigArgfit/wAku8Sf9gq8/wDRLV31ef8AxYP/ABa7xIP+oVef+iWrnxf8Cp6P8jpwX+8U/wDEvzP4Qo2xAh/2RSM26oov9Ug/2RTsrX+dk1qf6xJaHpvwVfy/jN4Qk67dc04/lcJX92K9TX8Ivwbc/wDC4vCP/Yb0/wD9KEr+7tepNf0z4Bf7pjl/eh+Uj+OfpQL/AG/Lf8E//SojqKKK/oI/loKhkl8s80PIyN0GK/FP9uv/AIKqx/BPxbqPwY+B1jDqPiGw/c3upXXzW1pMRyiRj/WOvG7cQqnj5uQPEz7iHA5NhXi8fPljsurb7JdX/TPo+F+E804hxqwGVUuepu+iiurk3olr+iuz9W/ir8ZPhj8FfDUvjD4qaza6Lp8YP7y4fDSEfwxoMs7f7Kgmv5Yv+Cj37avgT9rfxhpC/DzSZbTS/Dizol/cqFuLvztv8IyUjG3KqSSckkDpXw58TPiz8SfjN4nk8Z/FHWrrW9Qkz+8uX3BF/uxr91F/2VAFeaTtthdfbFfzFxv4pYjPKUsvw9NU8O2t9ZSs9L9F6K78z+1PDPwMwnDeIp5pjazq4uKduXSEbqzst5Ozau7L+7c/sc/4J5/speEP2efgZo+sx2sb+JvEVlDe6nesgMuZ1DrCrdVjjBA2g8nJPNffyW4SuP8Ahic/Dbw8f+oZaf8Aopa7iv6lyXAUMFgaOGw0VGEYqyXpv6vqz+IeIc0xOY5niMbi5uVSc5Nt+uy7JLRLZIKKKK9M8YKKKKACiiigAooooA//1v7+KKKKACiiigAooooAKKKKACuE+KK7/hp4hQ99Mux/5Cau7rhvif8A8k28Qf8AYNu//RTVhiv4FT0f5HTgv94p/wCJfmfwXwyMYUyP4RRlarRSERJ/uikaQfw/5/Sv88JJXP8AWiMT1D4Nvn4x+EQP+g3p/wD6UJX94K9/rX8HfwPiuLz42eDbW2QySSa5pyqqjJJNwnSv7wYmLAk8c1/S/gKv9kxr/vQ/Jn8a/Sjsswy1f3J/+lRJaKKK/fz+WCGRckYOOlfwd/G+ea4+NXjG4uZDJI+uaiWZjkk/aHr+8Zjhh9RX8F3xpYf8Ll8X/wDYb1D/ANKHr8E8ef8Ac8Fb+aX5I/qn6LUU8wzLT7EP/SpHnBcg8VVuTmNmPpTi5B4qtcSMYnGK/mumveR/Z7jof36fDD/kmnh3/sGWn/opa7muE+FrK3wy8OMhyDpdmQf+2S13df6EYX+DD0X5H+SGM/3ip/if5hRRRW5zBRRRQAUUUUAFFFFAH//X/v4ooooAKKKKACiiigAooooAK4b4n/8AJNvEJ/6ht3/6Kau1kkEYBPrX51/8FFv2uPB37PnwN1fw3BfRS+K/EVnLZafYqwMqCdSjzuo5VEUkgnG5sAd8eXneYUMFga2JxMlGEYv8tl5voj2uHcqxWZZnh8Fg4OVSclZL11b7Jbt9Fqfx8oSsSEc/KOO9eqfCX4MfFP46eJ08H/CjQ7nWr0/fEC/u4gf4pJDhEHuzD2r7d/4JpfsafDf9rLxbrU/xM1SSOw8OLbP/AGZbuI57wTFuS33liXbgleST1Hf+qX4Z/Cr4c/CLw1F4N+GWjWuiabD0htYwgLf3mPVmPdmJJ9a/l3gjwqrZ3Rhj8VVUMO72trOVnZ+UddNb+h/bfid454fhvE1MpwFF1cXFK7lpCN1decnZp2Vl/e6H5U/sN/8ABK+w+A3iew+MPxp1CLVvEtl+8s7K2GbSzkIxvLsMyyLzg4CqeRk4Nfs1HjpS+WuMc04DFf07kXD+ByfCrCYCnyw37tvu31f9LQ/ivifirM+IMc8wzWrz1HouiiukYpaJK/6vUWiiivZPniN+WH1FfwS/Gpx/wubxfn/oOaj/AOlD1/e033h9RX8D/wAbDj4zeMD/ANRzUf8A0oevwXx3X+yYL/FP8kf1Z9FdXzDM/wDBT/8ASpHnBcY4qtM5Mb59KUvx71Vmc+W/0r+bYrU/tFxP7+/hH/ySjwx/2CbL/wBEpXoVeefCL/kk/hj/ALBNl/6JSvQ6/wBBcL/Bh6L8j/IzHf7zV/xP82FFFFbnKFFFFABRRRQAUUUUAf/Q/v4ooooAKKKKACiiigBrdOuK8h+MHx2+FXwH8Lv4u+LGt2+jWa5CGZsySsP4Yo1BeRvZQa9fIDDBr8Yv+CqH7DHxY/aQvNJ+LHwlnGoXegWT2smjO+xpkLmQvAT8vmc4KnG4AYORivB4lx+OwWXVcTl1D2tWK0j+b01dlrZas+n4NyvLcxzehg83xPsMPJ+9PtporvRXenM9Fuz45/ak/wCCynj3xoLnwn+zTZt4f01sodWu1Vr6QdMxpykIPYnc/wDumvxX1/X9b8U6zP4i8U3k+oaheMXnuLmRpZZGPUszEk/jVbXNG1nw5rFx4f8AEdpNp9/ZsYp7a4QxyxsOCGVgCDWbk4xX8YcRcS5pm1dzzGq3baO0Y+Sj0/PzP9IuD+CMj4fwyhk9GMVJaz+KU+zc+q66adkdZ4L8eeMPhn4mtfGvgDU7nSNVs2DxXNq5SRcduOqnupyCOoNf0N/se/8ABYXQPFr2vgH9qJYtG1FgI4tchXbZTHt56dYWPdh+79dtfzZllzyORTCdxya6eGOM8yyKrz4Op7j3g9Yv1XR+aszk428Nsl4poeyzGlaol7tSOk4+j6ryd15X1P8AQe0rU7HWLCLU9LnjuradFkimiYOjo3IZWBIIPYitGv4tv2Tf+Cgfx0/ZPv4dL0W5OteFi2ZtGvHJiAPUwPy0LfTKE9VNf1F/su/tqfBH9q7Qvtnw+1HyNWiQNdaRdkR3kB7/AC5w6ejplfXB4r+peEPETLc9goJ+zr9YSe/+F7S/Puj+GfELwfzvhacq04+2wt9KsVou3OtXB+vuvo2fX1FRRMSuG6ipa+/PycY/UfWv4GPja/8Axefxh6f25qP/AKUSV/fM3+sAr+BT44Bk+NfjKNu2u6kD+FxJX4P46r/ZMF/il+SP6u+ir/yMczX9yn/6UzzTetV7hiIZCv8AdpSwFQTyDyX+lfzfGOp/abif6Avwi/5JP4Y/7BNl/wCiUr0OvO/hD/ySfwv/ANgiy/8ARKV6JX+gOF/gw9F+R/kRjv8Aeav+J/mFFFFbnKFFFFABRRRQAUUUUAf/0f7+KKKKACiiigAooooAKY4GM470+jGetAHxb+1T+w38EP2stJc+NLL7Br0cZW11m0UJdREdA3GJU9UfPsQea/lx/av/AGFvjl+ybqbz+LLX+1PDzti31qyVjbNnoso6wv7NwezGv7XwoHQYrH13R9K17S59G1q1hvLS7QxzQzoJI5EYcqysCCD71+fcX+HOWZ4nV5fZ1+k49f8AEtn67+Z+t+HvjHnXC0o0E/bYTrTk9v8ABLVx9NYvqr6n+fIGI5Yc/pSM+elf0X/ti/8ABHLS9XW7+If7J7LY3h3SyeH53xA57/ZpGP7snsjnb6Felfz1eL/CfizwF4ku/B3jfT7jSdVsXMdxa3MZiljYeoOOD2PQ9QcV/LvEvB+ZZJW9njKfuvaS1i/R9PR2fkf3XwP4h5LxThva5ZV99fFTlpOPrG7uu0k3Hz6GHk1qeHvFPiTwbrlr4o8H30+malZOJILm2kMUsbDurLgj6dDWHlqYxA6183TlKElODs1s1ufcVaEKkHTqJOL0aaumuzR/RJ+xt/wWTinNr8PP2tMQPgRxeIreP5G7D7VEo+U+siAj1Uda/oB8N+ItC8WaJbeIvDV7BqNheIJILm2kEsUiHoVZSQR9DX+ewzqy7TX17+yt+3H8df2R9bV/Al/9t0GV911ot4xa0lz1KDrFJ/tpjPcEcV+4cG+L2Iw/Lhc5vUp9Jr4l6r7S89/U/l/xH+jjhcap4/hlqlV3dJ/BL/C/sN9vh/wo/uGPrX8Bnx1Zj8cfGv8A2H9T/wDSmSv7B/2Sf2/Pgb+1vpqWfhW7OleI4lDXOi3zBblcdTEekyZ/iTkdwK/jy+OxP/C8vGuP+g/qf/pTJXqeMmYYbHZZgcThKinCUpWad+i+7037nh/RpybHZXnua4HMaMqdWNOF4yVn8T+9Po1dNbHmJOOTVW4fMLY9KcWIHNVpXBjf6V/P0Frc/saS0P8AQV+EP/JJvC//AGCLL/0SleiV5p8FnaT4OeE5H6to1gT+MCV6XX9+4X+DT9F+R/kDjv8Aeav+J/mwooorc5QooooAKKKKACiiigD/0v7+KKKKACiiigAooooAKKKKACkIB60tFADHVSMMK+U/2m/2OPgf+1Z4fOlfEzTB9vijK2mqWwEd7bk9NsmPmXPVGyp9O9fV9FcuMwVDF0ZYfEwU4S3TV0zty7MsXgMRDF4KrKnVi7qUXZr5r+mfxZ/tg/8ABO/45fsn3U2vzwHxF4S3kRaxaIcRqTwtxHyYm7Z5Q9m7V8A5A6dq/wBDjUrK11C3exvYkmglQpJHIoZXU8EEHggjqDX4a/tm/wDBHTwb49a7+IH7MbRaBrUm6WXRpDt0+5bqfKOCbdie3+rJ7L1r+feMPB6pS5sVknvR3dNvVf4W915PXzZ/Ynht9JCjX5MBxVaE9lWivdf+OK+F/wB5e73UVqfzH+ZkVGST1rs/iL8OPHvwj8WXPgX4l6TcaLq1mcSW1ymxsdmU9GU9mUlT2JrhWbPNfhNWhOlN06iaktGmrNfI/rLC4iliKUa9CalCSummmmn1TWjNHTdX1XQdVt9b0O5ls7yzcSQzwOY5I3HRlZcFSPUUzUtV1HWdQuNY1aZrm7u5Xnmmc5aSSQlmYnuSSST61nk4GaZ5n+f8in7SXJyX07Giw9P2ntVFc1rXtra97X3tfoS5NVp2AifHYUpOTmq05xFJ9KIxNuU/0G/gnz8GvCJ/6gth/wCiEr02vMvgnz8GvCJ/6gth/wCiEr02v76wv8GHovyP8fcw/wB6q/4pfmwooorc5AooooAKKKKACiiigD//0/7+KKKKACiiigAooooAKKKKACiiigAooooAKKKKAPnD9o39ln4K/tQ+Fj4X+Lmjx33lqwtbxP3d3asf4opR8w91OVPcGv5Y/wBsr/gmF8bf2XPtPi3w0H8W+DVJb7fbRkT2qHp9phGdoA/5aLlPXb0r+yuql1AJ1MUgDI4KkEZBB7fjXxfFXAmW55FzrR5KyWk1v8/5l5PXs0fp/h94tZ5wnUUcLP2mGb96lJ+75uL3g/NaPqmf51AYEZ7U6v6s/wBs/wD4JA/DX4yyXfj74AeT4T8TvmWS024028c8nKgfuXP95Bt9V71/Mh8Xvg38UfgR4yn8A/FnRbjRdUhyRHMvySJnh4nHyyIezKSK/mPijgnMsjn/ALRDmpvaa1i/8n5P5XP738P/ABUyPiyivqNTkrpXlSlpNd7fzR/vRv5pPQ86JwM1VnbdHJ/u0wscYNV5GxHIR6V8lFH6ZY/0KPgn/wAkZ8I/9gWw/wDRCV6dXmHwS5+DHhE/9QWw/wDRCV6fX97YX+DD0X5H+POYf71V/wAUvzYUUUVucYUUUUAFFFFABRRRQB//1P7+KKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigArwz48fs8fCP8AaQ8ISeBvjBokOr2TZMTuNs1u5GN8Mg+ZGHqDz3BHFe50VlXw9KvTlSrRUovRpq6a80dGExlfC1oYjC1HCpF3Uotpp901qj+Pf9tT/gk18Yf2dBd+OvhOZ/GHg+Ml3aNM6hYp1/exL/rEH/PSMfVV61+REjDy5CeMg1/o7SRBySRnP8q+A/iR/wAEx/2Ofir8Tk+LHinwmE1LzBLcRWkzW9rdupzumhTCsSfvYxu/izX4jxL4PQrVfbZPNQTesJN2XnF2b+TXzP6y4C+k9WwuHeF4npOq4r3akEuZtdJxulf+8mvOO7PrT4Htu+Cvg9vXRNPPP/XBK9RqtZWsFjaRWVqixRQqERFGFVVGAAB0AFWa/b6MOWnGPZI/kvEVfa1Z1LfE2/vYUUUVoYhRRRQAUUUUAFFFFAH/1f7+KKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooA/9k="></span>';
+  document.querySelectorAll("[data-logos]").forEach((el) => (el.innerHTML = EM + PARTNER));
+
+  const stage = document.getElementById("stage");
+  const slides = [...stage.querySelectorAll(".slide")];
+  const notes = document.getElementById("notes");
+  const overview = document.getElementById("overview");
+  const hint = document.getElementById("hint");
+  let i = Math.min(slides.length - 1, Math.max(0, (parseInt(location.hash.slice(1), 10) || 1) - 1));
+
+  function fit() {
+    const s = Math.min(innerWidth / 1456, innerHeight / 819);
+    stage.style.transform = `scale(${s})`;
+  }
+  function show(n) {
+    i = Math.min(slides.length - 1, Math.max(0, n));
+    slides.forEach((el, k) => {
+      el.classList.toggle("active", k === i);
+      el.setAttribute("aria-hidden", k === i ? "false" : "true");
+    });
+    document.getElementById("notes-title").textContent = `Notes, slide ${i + 1}`;
+    document.getElementById("notes-text").textContent = slides[i].dataset.notes || "";
+    hint.textContent = `${i + 1} / ${slides.length} · ← → move · N notes · O overview · F fullscreen`;
+    history.replaceState(null, "", `#${i + 1}`);
+  }
+  function toggleOverview(on = !overview.classList.contains("on")) {
+    overview.classList.toggle("on", on);
+    if (!on) return;
+    overview.innerHTML = "";
+    slides.forEach((el, k) => {
+      const t = document.createElement("button");
+      t.className = "thumb" + (k === i ? " current" : "");
+      t.setAttribute("aria-label", el.getAttribute("aria-label"));
+      const copy = el.cloneNode(true);
+      copy.removeAttribute("aria-label");
+      copy.setAttribute("aria-hidden", "true");
+      t.append(copy);
+      t.insertAdjacentHTML("beforeend", `<span class="num">${String(k + 1).padStart(2, "0")}</span>`);
+      t.onclick = () => { show(k); toggleOverview(false); };
+      overview.append(t);
+      requestAnimationFrame(() => (copy.style.transform = `scale(${t.clientWidth / 1456})`));
+    });
+    overview.querySelector(".current")?.focus();
+  }
+
+  addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key;
+    if (overview.classList.contains("on")) {
+      if (k === "Escape" || k === "o" || k === "O") toggleOverview(false);
+      return;
+    }
+    if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(k)) show(i + 1);
+    else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(k)) show(i - 1);
+    else if (k === "Home") show(0);
+    else if (k === "End") show(slides.length - 1);
+    else if (k === "n" || k === "N") notes.classList.toggle("on");
+    else if (k === "o" || k === "O") toggleOverview(true);
+    else if (k === "f" || k === "F") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+    else return;
+    e.preventDefault();
+  });
+  // click or tap: right two thirds forward, left third back
+  stage.addEventListener("click", (e) => show(e.clientX > innerWidth / 3 ? i + 1 : i - 1));
+  let x0 = null;
+  addEventListener("touchstart", (e) => (x0 = e.touches[0].clientX), { passive: true });
+  addEventListener("touchend", (e) => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0;
+    if (Math.abs(dx) > 50) show(dx < 0 ? i + 1 : i - 1);
+    x0 = null;
+  });
+  let hintTimer;
+  const flashHint = () => { hint.classList.remove("off"); clearTimeout(hintTimer); hintTimer = setTimeout(() => hint.classList.add("off"), 2500); };
+  addEventListener("mousemove", flashHint);
+  flashHint();
+  addEventListener("resize", fit);
+  addEventListener("hashchange", () => show((parseInt(location.hash.slice(1), 10) || 1) - 1));
+  fit();
+  show(i);
+</script>
+</body>
+</html>
