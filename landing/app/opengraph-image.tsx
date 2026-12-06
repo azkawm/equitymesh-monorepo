@@ -27,12 +27,11 @@ export default function OpengraphImage() {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 16, fontSize: 30, fontWeight: 600 }}>
-          <svg width="44" height="44" viewBox="0 0 24 24">
-            <path d="M4 6.5 12 12M20 4.5 12 12M9 20.5 12 12" stroke="#F5F5F4" strokeWidth="1.5" fill="none" />
-            <rect x="9.75" y="9.75" width="4.5" height="4.5" fill="#55DDE0" />
-            <circle cx="4" cy="6.5" r="2.25" fill="#F5F5F4" />
-            <circle cx="20" cy="4.5" r="2.25" fill="#F5F5F4" />
-            <circle cx="9" cy="20.5" r="2.25" fill="#F5F5F4" />
+          <svg width="68" height="44" viewBox="0 0 443 286">
+            <path
+              d="M0 0H182L293 117L394 0H443V286H374V119L293 211L207 120V172H63V223H245V286H0Z M63 61V109H199L153 61Z"
+              fill="#36DCE4"
+            />
           </svg>
           EquityMesh
         </div>
