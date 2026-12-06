@@ -37,7 +37,7 @@ export default async function CyclesPage({ searchParams }: { searchParams: Searc
     return s ? `/cycles?${s}` : "/cycles";
   };
 
-  const select = "min-h-11 rounded-[4px] border border-border-strong bg-surface px-3 text-sm text-text";
+  const select = "min-h-11 rounded-[4px] border border-border-strong bg-surface pl-3 pr-10 text-sm text-text";
 
   return (
     <div className="space-y-8">

@@ -223,7 +223,7 @@ export function AssistantChat({ user, conversations: initialConversations, conve
           <select
             value={conversationId ?? ""}
             onChange={(e) => pick(e.target.value || null)}
-            className="block min-h-11 w-full rounded-[4px] border border-border-strong bg-surface px-3 text-sm"
+            className="block min-h-11 w-full rounded-[4px] border border-border-strong bg-surface pl-3 pr-10 text-sm"
           >
             <option value="">New conversation</option>
             {conversations.map((c) => (

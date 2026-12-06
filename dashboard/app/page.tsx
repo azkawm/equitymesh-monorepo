@@ -3,7 +3,8 @@ import Link from "next/link";
 import { CycleTable } from "@/components/cycles/cycle-table";
 import { ActivityTape } from "@/components/live/activity-tape";
 import { ControlPanel } from "@/components/live/control-panel";
-import { Kpi, NetBars } from "@/components/live/kpi";
+import { Kpi } from "@/components/live/kpi";
+import { NetBars } from "@/components/live/net-bars";
 import { MeshHero } from "@/components/live/mesh-hero";
 import { RollingNumber } from "@/components/live/rolling-number";
 import { BarList, toRows } from "@/components/ui/bar-list";
@@ -52,11 +53,11 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
     settle(api.control()),
   ]);
   const tradeItems = trades.ok ? trades.data.items : [];
-  // realized net of the latest live trades, oldest first, for the bars next to the headline number
-  const recentNets = tradeItems
+  // the latest live trades, oldest first, for the bars under the headline number
+  const recentTrades = tradeItems
     .filter((t) => t.mode === "LIVE" && t.outcome === "EXECUTED" && t.actualNet !== null)
     .slice(0, 24)
-    .map((t) => Number(BigInt(t.actualNet!)) / 1e6)
+    .map((t) => ({ cycleId: t.cycleId, ticker: t.ticker, at: t.startedAt, net: t.actualNet! }))
     .reverse();
 
   const attention = needsAttention({
@@ -122,13 +123,13 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
           <h2 id="result-title" className="sr-only">
             Result in this window
           </h2>
-          <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
+          <dl className="grid gap-4 sm:grid-cols-3">
             <Kpi
               label="Realized net"
               hint={`${metrics.data.pnl.trades} live trade${metrics.data.pnl.trades === 1 ? "" : "s"} · ${w === "all" ? "all time" : `last ${w}`}`}
               tone={BigInt(metrics.data.pnl.actualNet) < 0n ? "danger" : metrics.data.pnl.trades ? "success" : "default"}
               lead
-              aside={<NetBars values={recentNets} />}
+              aside={<NetBars trades={recentTrades} />}
             >
               {/* truncated to cents like every other amount on the page, never rounded up */}
               <RollingNumber value={Number(BigInt(metrics.data.pnl.actualNet) / 10_000n) / 100} decimals={2} signed />
@@ -170,7 +171,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
           <h2 id="mesh-title" className="text-xl font-semibold">
             Live Mesh
           </h2>
-          <p className="text-sm text-muted">Each stock on every chain, against its reference price. A gap opens, the bot buys where it is cheap and sells where it is rich.</p>
+          <p className="text-sm text-muted">Each dot is one chain&apos;s pool price, placed against the reference. The gap is cheapest pool vs richest pool: when it is wider than the fees, the bot buys low and sells high.</p>
         </div>
         {!markets.ok ? (
           <div className="rounded-md border border-border bg-surface">
@@ -179,7 +180,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
         ) : markets.data.length === 0 ? (
           <p className="rounded-md border border-border bg-surface px-5 py-6 text-sm text-muted">No market data yet: the bot writes it with its first cycle.</p>
         ) : (
-          <MeshHero stocks={buildMeshStocks(markets.data, tradeItems)} />
+          <MeshHero stocks={buildMeshStocks(markets.data, tradeItems)} simulated={status.ok && status.data.priceSource?.provider === "simulation"} />
         )}
       </section>
 
@@ -193,7 +194,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
       ) : (
         <>
           <div className="grid gap-6 lg:grid-cols-2">
-            <div className="space-y-6">
+            <div className="min-w-0 space-y-6">
               <Panel title="On-Chain, Just Now" meta={<span className="font-mono text-xs text-muted">noise pushes and the bot&apos;s answers</span>}>
                 {!swaps.ok ? <SectionError what="the latest swaps" error={swaps.error} /> : <ActivityTape items={buildTape(swaps.data.items)} />}
               </Panel>
@@ -212,7 +213,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
               </Panel>
             </div>
 
-            <div className="space-y-6">
+            <div className="min-w-0 space-y-6">
             <Panel title="What the Bot Did" meta={<span className="font-mono text-xs text-muted tabular">{metrics.data.cycles.toLocaleString("en-US")} cycles</span>}>
               <div className="space-y-6 p-5">
                 <div>

@@ -5,7 +5,7 @@ import type { CycleSummary, Health, IndexerStatus, MarketLatest, OracleLatest, S
 import { needsAttention } from "../lib/attention";
 import { cycleHeading, cycleTabTitle } from "../lib/cycle-title";
 import { ago, bps, rate, units, usdt } from "../lib/format";
-import { buildMeshStocks, buildTape, lanePercent, MESH_RANGE_BPS } from "../lib/mesh";
+import { buildMeshStocks, buildTape, lanePercent, MESH_RANGE_BPS, meshRange, type MeshStock } from "../lib/mesh";
 
 const NOW = Date.parse("2026-12-05T12:00:00.000Z");
 
@@ -179,6 +179,16 @@ describe("mesh hero data", () => {
     expect(lanePercent(900)).toBe(100);
     expect(lanePercent(null)).toBe(50);
     expect(MESH_RANGE_BPS).toBe(500);
+    expect(lanePercent(150, 300)).toBe(75);
+  });
+
+  it("fits the rail to the farthest pool of any stock, with room to spare, never past +/-5%", () => {
+    const stock = (...devs: (number | null)[]) => ({ venues: devs.map((devBps) => ({ devBps })) }) as unknown as MeshStock;
+    expect(meshRange([stock(40, -70)])).toBe(100);
+    expect(meshRange([stock(40), stock(-290)])).toBe(500); // 2.9% is past 80% of 3%
+    expect(meshRange([stock(-230, null)])).toBe(300);
+    expect(meshRange([stock(900)])).toBe(500);
+    expect(meshRange([])).toBe(100);
   });
 
   it("builds one stock with its venues, fee floor, unreadable chains and latest trade", () => {
