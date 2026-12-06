@@ -8,6 +8,8 @@
  *   npm run control -- threshold clear [ZM]
  *   npm run control -- pause unichain --reason "RPC failing"      (24 h unless --ttl <seconds>)
  *   npm run control -- resume unichain
+ *   npm run control -- gap 1.5 ZM                       only consider ZM when its gap is at least 1.5%
+ *   npm run control -- gap clear ZM
  *   npm run control -- focus base sepolia               only these chains (24 h unless --ttl)
  *   npm run control -- focus clear
  *   npm run control -- reset
@@ -18,7 +20,7 @@
  */
 import { pathToFileURL } from "node:url";
 
-const USAGE = `usage: control show | threshold <amount|clear> [TICKER] | pause <chain> | resume <chain> | focus <chain> <chain> [...] | focus clear | reset
+const USAGE = `usage: control show | threshold <amount|clear> [TICKER] | gap <percent|clear> [TICKER] | pause <chain> | resume <chain> | focus <chain> <chain> [...] | focus clear | reset
 options: --ttl <seconds>  --reason "<why>"
 chains: a chain id, or base | unichain | sepolia | hedera`;
 
@@ -53,6 +55,12 @@ export function parseControlArgs(argv: string[], chains: Record<string, number> 
       if (a === undefined) break;
       if (a === "clear") return cmd({ action: "clear_min_net_profit", ...(b ? { ticker: b.toUpperCase() } : {}) });
       return cmd({ action: "set_min_net_profit", value: a, ...(b ? { ticker: b.toUpperCase() } : {}) });
+    case "gap": {
+      if (a === undefined) break;
+      if (a === "clear") return cmd({ action: "clear_min_gap", ...(b ? { ticker: b.toUpperCase() } : {}) });
+      if (!/^\d+(\.\d{1,2})?$/.test(a)) throw new Error(`gap takes a percent with up to 2 decimals, e.g. 1.5 (got "${a}")`);
+      return cmd({ action: "set_min_gap", bps: Math.round(Number(a) * 100), ...(b ? { ticker: b.toUpperCase() } : {}) });
+    }
     case "pause":
       return cmd({ action: "pause_chain", chainId: chain(a) });
     case "resume":
@@ -71,6 +79,8 @@ type View = {
   writable: boolean;
   settings: {
     minNetProfit: { global: { value: string; actor: string } | null; perStock: Record<string, { value: string }> };
+    /** absent on an API older than the gap setting */
+    minGapBps?: { global: { value: string } | null; perStock: Record<string, { value: string }> };
     pausedChains: { chainId: number; expiresAt: string | null; reason: string | null }[];
     focus: { value: number[]; expiresAt: string | null } | null;
   };
@@ -81,6 +91,9 @@ type View = {
 function print(v: View) {
   const s = v.settings;
   console.log(`threshold  ${s.minNetProfit.global ? `${s.minNetProfit.global.value} mUSDT (all stocks)` : "bot default"}${Object.entries(s.minNetProfit.perStock).map(([t, e]) => `, ${t} ${e.value}`).join("")}`);
+  const gap = s.minGapBps;
+  const pct = (bps: string) => `${Number(bps) / 100}%`;
+  console.log(`min gap    ${gap?.global ? `${pct(gap.global.value)} (all stocks)` : "none"}${Object.entries(gap?.perStock ?? {}).map(([t, e]) => `, ${t} ${pct(e.value)}`).join("")}`);
   console.log(`paused     ${s.pausedChains.length ? s.pausedChains.map((p) => `${p.chainId} until ${p.expiresAt ?? "changed"}${p.reason ? ` (${p.reason})` : ""}`).join(", ") : "none"}`);
   console.log(`focus      ${s.focus ? `${s.focus.value.join(", ")} until ${s.focus.expiresAt ?? "changed"}` : "none"}`);
   if (v.applied) {

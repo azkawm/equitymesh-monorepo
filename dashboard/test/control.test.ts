@@ -35,7 +35,7 @@ describe("control API", () => {
   it("is readable by anyone, and closed for changes until a token is configured", async () => {
     const r = await get();
     expect(r.status).toBe(200);
-    expect(r.json).toMatchObject({ writable: false, applied: null, log: [], limits: { maxMinNetProfit: 50, minActiveChains: 2 } });
+    expect(r.json).toMatchObject({ writable: false, applied: null, log: [], limits: { maxMinNetProfit: 50, maxMinGapBps: 500, minActiveChains: 2 } });
     expect((await post({ actor: "me", action: "reset" })).status).toBe(503);
 
     process.env.CONTROL_TOKEN = "short";
@@ -69,6 +69,8 @@ describe("control API", () => {
     expect(tooFew.status).toBe(422);
     expect(tooFew.json.error).toMatch(/fewer than 2 chains/);
     expect((await post({ actor: "chat-ai", action: "set_min_net_profit", value: "5000" })).status).toBe(422);
+    expect((await post({ actor: "chat-ai", action: "set_min_gap", bps: 900 })).json.error).toMatch(/at most 500/);
+    expect((await post({ actor: "chat-ai", action: "set_min_gap", bps: "150" })).status).toBe(400); // bps is a number
     expect((await post({ actor: "chat-ai", action: "focus_chains", chainIds: [84532] })).status).toBe(422);
     expect((await post({ action: "reset" })).status).toBe(400); // no actor
     expect((await post({ actor: "x", action: "sell_everything" })).status).toBe(400);
@@ -82,6 +84,6 @@ describe("control API", () => {
     ]);
 
     const reset = await post({ actor: "me", action: "reset" });
-    expect(reset.json.settings).toEqual({ minNetProfit: { global: null, perStock: {} }, pausedChains: [], focus: null });
+    expect(reset.json.settings).toEqual({ minNetProfit: { global: null, perStock: {} }, minGapBps: { global: null, perStock: {} }, pausedChains: [], focus: null });
   });
 });

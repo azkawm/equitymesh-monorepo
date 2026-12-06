@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { MarketClients } from "../src/chain/clients";
 import { parseEnv } from "../src/config/env";
 import { policyFromEnv } from "../src/config/policy";
-import { activeMarkets, policyFor } from "../src/cycle";
+import { activeMarkets, minGapFor, policyFor } from "../src/cycle";
 import { parseControlArgs } from "../src/cli/control";
 import { QUOTE } from "./fixtures";
 
@@ -38,6 +38,18 @@ describe("bot: control", () => {
   });
 });
 
+describe("bot: control minimum gap", () => {
+  it("reads a whole number of basis points per stock, else no extra rule", () => {
+    const c = control({ minGapBps: { ZM: 150, NVDA: 0 } });
+    expect(minGapFor("ZM", c)).toBe(150);
+    expect(minGapFor("NVDA", c)).toBe(0);
+    expect(minGapFor("AAPL", c)).toBe(0);
+    expect(minGapFor("ZM", null)).toBe(0);
+    expect(minGapFor("ZM", control({}))).toBe(0); // record from a bot before the gap setting
+    expect(minGapFor("ZM", control({ minGapBps: { ZM: 1.5 } }))).toBe(0);
+  });
+});
+
 describe("control CLI arguments", () => {
   const chains = { base: 84532, unichain: 1301, sepolia: 11155111 };
   it("maps words to commands", () => {
@@ -53,10 +65,14 @@ describe("control CLI arguments", () => {
     expect(parseControlArgs(["focus", "base", "sepolia"], chains)).toEqual({ kind: "command", body: { action: "focus_chains", chainIds: [84532, 11155111] } });
     expect(parseControlArgs(["focus", "clear"], chains)).toEqual({ kind: "command", body: { action: "clear_focus" } });
     expect(parseControlArgs(["reset"], chains)).toEqual({ kind: "command", body: { action: "reset" } });
+    expect(parseControlArgs(["gap", "1.5", "zm"], chains)).toEqual({ kind: "command", body: { action: "set_min_gap", bps: 150, ticker: "ZM" } });
+    expect(parseControlArgs(["gap", "2"], chains)).toEqual({ kind: "command", body: { action: "set_min_gap", bps: 200 } });
+    expect(parseControlArgs(["gap", "clear"], chains)).toEqual({ kind: "command", body: { action: "clear_min_gap" } });
   });
   it("rejects what it does not understand", () => {
     expect(() => parseControlArgs(["pause", "mars"], chains)).toThrow(/unknown chain/);
     expect(() => parseControlArgs(["threshold"], chains)).toThrow(/usage/i);
+    expect(() => parseControlArgs(["gap", "1.234"], chains)).toThrow(/up to 2 decimals/);
     expect(() => parseControlArgs(["dance"], chains)).toThrow(/usage/i);
     expect(() => parseControlArgs(["pause", "base", "--ttl", "soon"], chains)).toThrow(/--ttl/);
   });

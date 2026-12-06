@@ -10,6 +10,8 @@ const until = (iso: string | null) => (iso === null ? "until changed" : `until $
 const ACTION: Record<string, string> = {
   set_min_net_profit: "set min net profit",
   clear_min_net_profit: "cleared min net profit",
+  set_min_gap: "set min gap",
+  clear_min_gap: "cleared min gap",
   pause_chain: "paused",
   resume_chain: "resumed",
   focus_chains: "focus",
@@ -22,6 +24,10 @@ function describeChange(l: ControlView["log"][number]): string {
   if (l.key.startsWith("pause:")) return `${l.newValue === null ? "resumed" : "paused"} ${chainName(Number(l.key.slice(6)))}`;
   if (l.key === "focus") return l.newValue === null ? "cleared focus" : `focus on ${l.newValue.split(",").map((id) => chainName(Number(id))).join(", ")}`;
   const stock = l.key.includes(":") ? ` for ${l.key.split(":")[1]}` : "";
+  if (l.key.startsWith("min_gap_bps")) {
+    const pct = (v: string | null) => (v === null ? "none" : `${Number(v) / 100}%`);
+    return l.newValue === null ? `cleared min gap${stock}` : `set min gap${stock}: ${pct(l.oldValue)} → ${pct(l.newValue)}`;
+  }
   return l.newValue === null ? `cleared min net profit${stock}` : `${what}${stock}: ${l.oldValue ?? "default"} → ${l.newValue} mUSDT`;
 }
 
@@ -30,7 +36,10 @@ export function ControlPanel({ control }: { control: ControlView }) {
   const eff = control.applied?.effective ?? null;
   const base = control.applied?.defaultMinNetProfit ?? null;
   const custom = eff && base !== null ? Object.entries(eff.minNetProfit).filter(([, v]) => v !== base) : [];
-  const untouched = !s.minNetProfit.global && Object.keys(s.minNetProfit.perStock).length === 0 && s.pausedChains.length === 0 && !s.focus;
+  // minGapBps is missing in answers from an API older than the gap setting
+  const gaps = Object.entries(eff?.minGapBps ?? {}).filter(([, v]) => v > 0);
+  const untouched =
+    !s.minNetProfit.global && Object.keys(s.minNetProfit.perStock).length === 0 && !s.minGapBps?.global && Object.keys(s.minGapBps?.perStock ?? {}).length === 0 && s.pausedChains.length === 0 && !s.focus;
 
   return (
     <Panel
@@ -59,6 +68,18 @@ export function ControlPanel({ control }: { control: ControlView }) {
           ) : (
             <p className="mt-1 text-sm text-muted">No stock has a stricter threshold.</p>
           )}
+          {gaps.length > 0 ? (
+            <>
+              <p className="mt-4 font-mono text-[0.6875rem] uppercase tracking-[0.06em] text-muted">Min gap to consider</p>
+              <ul className="mt-1 font-mono text-sm tabular text-warning">
+                {gaps.map(([t, v]) => (
+                  <li key={t}>
+                    {t}: {v / 100}%
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
         </div>
 
         <div>

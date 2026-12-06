@@ -91,10 +91,10 @@ dry run, live trade, reset) is in [`bot/README.md`](bot/README.md#live-demo-run)
 | Deterministic arbitrage cycle in fork tests | 🧪 4 scenarios pass |
 | TypeScript bot | ✅ Live trade executed (2026-12-04); trading LIVE on the server since 2026-12-05 |
 | Noise trader (opens 3.5-4.5% gaps, one pool at a time, then waits for the bot) | ✅ Live until 2026-12-10 |
-| Control API: change the profit threshold, pause / focus chains while the bot runs ([docs/CONTROL_API.md](docs/CONTROL_API.md)) | ✅ Built (off until a token is set on the server) |
+| Control API: change the profit threshold, the minimum gap, pause / focus chains while the bot runs ([docs/CONTROL_API.md](docs/CONTROL_API.md)) | ✅ Built (off until a token is set on the server) |
 | Reference price from the team price feed's HTTP API (simulated prices for the demo) | ✅ Integrated (2026-12-05) |
-| AI chat assistant on the control API ([docs/AI_SPEC.md](docs/AI_SPEC.md)) | 🛠️ Spec ready, not built |
-| AI strategy (context-aware go / wait, shadow mode first) | 🛠️ Planned |
+| AI chat assistant on the control API, dashboard `/assistant` (OpenRouter, named accounts, confirm-before-change) ([docs/AI_SPEC.md](docs/AI_SPEC.md)) | ✅ Built (off until an OpenRouter key is set on the server) |
+| AI strategy: the bot's trade selector (context-aware go / wait, shadow mode first) ([docs/AI_HANDOFF.md](docs/AI_HANDOFF.md)) | 🛠️ Planned |
 | Operator dashboard (live mesh of every stock across chains, Markets, Trades, Cycles, Inventory) on the live API | ✅ Live at app-equitymesh.projectdeadwood.my.id |
 | Landing page | ✅ Live at equitymesh.projectdeadwood.my.id |
 | Backend on the server (Docker) + CI/CD auto-deploy with rollback | ✅ Live |

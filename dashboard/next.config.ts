@@ -15,7 +15,10 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@equitymesh/db"],
   serverExternalPackages: ["@libsql/client", "libsql"],
   async rewrites() {
-    return remoteApi ? { beforeFiles: [{ source: "/api/:path*", destination: `${remoteApi}/api/:path*` }], afterFiles: [], fallback: [] } : [];
+    // sign-in and the assistant stay on this app: they need its database and accept POST, which the remote API refuses
+    return remoteApi
+      ? { beforeFiles: [{ source: "/api/:path((?!auth/|assistant/).*)", destination: `${remoteApi}/api/:path` }], afterFiles: [], fallback: [] }
+      : [];
   },
 };
 

@@ -299,7 +299,25 @@
   }
 }
 
+/* assistant: a cursor at the end of a reply while it streams in */
+.stream-caret::after {
+  content: "";
+  display: inline-block;
+  width: 0.45em;
+  height: 1em;
+  margin-left: 0.15em;
+  vertical-align: -0.12em;
+  background: var(--color-muted);
+  animation: caret-blink 1s steps(1) infinite;
+}
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .stream-caret::after,
   .flash-up,
   .flash-down,
   .flash-neutral,

@@ -4,8 +4,8 @@ What the chat AI for EquityMesh must do, what it may touch, and how we check tha
 Written for the person building it **and for a coding agent helping them**: everything needed is in
 this file and the two it links to, no need to read the bot's code first.
 
-- Status: **the AI is not built yet.** Everything it needs from our side is live: the read-only API
-  ([API.md](API.md)) and the control API ([CONTROL_API.md](CONTROL_API.md)).
+- Status: **built** as the dashboard page `/assistant` (section 12 describes how). It uses the read-only
+  API ([API.md](API.md)) and the control API ([CONTROL_API.md](CONTROL_API.md)).
 - Owner of this spec: the EquityMesh backend. Owner of the AI: the teammate building it.
 
 > **If you are a coding agent reading this to help build the assistant:** treat sections 3 to 6 as
@@ -46,8 +46,9 @@ It works the same whether the operator types in a chat window or another program
 **May:**
 
 - read anything the read-only API serves;
-- set the **minimum net profit** to trade (for every stock or one), **pause / resume** a chain,
-  **focus** on some chains, **reset** those settings.
+- set the **minimum net profit** to trade (for every stock or one), the **minimum gap** a stock needs
+  to be considered (for every stock or one), **pause / resume** a chain, **focus** on some chains,
+  **reset** those settings.
 
 **May not, ever** (none of this exists as a command, so it cannot be done by mistake either):
 
@@ -66,6 +67,7 @@ assistant sends:
 | Setting | Limit |
 |---|---|
 | Minimum net profit | 0 to 50 mUSDT, and only ever **stricter** than the bot's own minimum (default 1). A lower value is accepted but has no effect |
+| Minimum gap | 0 to 5% (0 to 500 basis points). Below the round-trip LP fees (0.60%) it has no visible effect |
 | Pause | At least 2 chains must stay active. Expires after 24 h unless `ttlSec` (60 s to 7 days) is given |
 | Focus | At least 2 chains the bot trades, none of them paused. Same expiry as a pause |
 
@@ -117,17 +119,19 @@ never placed in a prompt, a log line, an error message or a reply.
 
 ## 5. Where it runs
 
-- **On our server, inside the EquityMesh Docker Compose project.** The change commands only work from
-  there: the public sites pass `GET` only.
-- Read API from inside Compose: `http://api:3001/api/...`. (From outside:
-  `https://api-equitymesh.projectdeadwood.my.id/api/...`, read-only.)
-- Control API: `http://api:3001/api/control`, with `Authorization: Bearer <CONTROL_TOKEN>`.
-- The token is created by the operator in `ops.env` on the server. Until then `POST` answers `503`
-  and the assistant can still answer questions.
-- The model and its hosting are the builder's choice. Whatever is chosen, its API key also stays in
-  the server's environment and out of GitHub (the repository is public).
-- Resource limits: add the service to `docker-compose.yml` with `cpus` and `mem_limit` like the others;
-  the server is shared.
+- **Inside the dashboard app (the `api` service)**, as the page `/assistant`. The first version of this
+  spec planned a separate service; the dashboard already runs inside Compose next to the control API,
+  holds `CONTROL_TOKEN`, and is where operators look, so no new service was needed. Only the assistant's
+  five paths accept `POST` on the dashboard's public site; `POST /api/control` still works from the
+  server only.
+- It reads the API and calls the control API inside its own container (`http://127.0.0.1:3001`), with
+  `Authorization: Bearer <CONTROL_TOKEN>` for changes.
+- The token is created by the operator in `ops.env` on the server. Until then changes are off and the
+  assistant can still answer questions.
+- The model is reached through OpenRouter; its key also stays in the server's environment and out of
+  GitHub (the repository is public).
+- Resources: it shares the `api` service's limits (1 CPU, 2 GB); the model runs at OpenRouter, so the
+  extra load on the server is small.
 
 ## 6. Failure behaviour
 
@@ -154,6 +158,8 @@ Exactly these. Full request and response shapes: [CONTROL_API.md](CONTROL_API.md
 | `get_bot_settings()` | `GET /api/control` | Stored settings, what the bot applied last cycle, limits, change log |
 | `set_min_net_profit(value, ticker?, ttlSec?, reason)` | `POST {action:"set_min_net_profit", value:"3", ticker:"ZM"}` | `value` is a string in mUSDT. No `ticker` = every stock |
 | `clear_min_net_profit(ticker?)` | `POST {action:"clear_min_net_profit"}` | |
+| `set_min_gap(percent, ticker?, ttlSec?, reason)` | `POST {action:"set_min_gap", bps:150, ticker:"ZM"}` | `percent` 0 to 5 with up to 2 decimals; `bps` = percent × 100 |
+| `clear_min_gap(ticker?)` | `POST {action:"clear_min_gap"}` | |
 | `pause_chain(chainId, ttlSec?, reason)` | `POST {action:"pause_chain", chainId:1301}` | 24 h unless `ttlSec` |
 | `resume_chain(chainId)` | `POST {action:"resume_chain", chainId:1301}` | |
 | `focus_chains(chainIds, ttlSec?, reason)` | `POST {action:"focus_chains", chainIds:[84532,11155111]}` | 2 or more |
@@ -252,3 +258,52 @@ tests.
 | System overview, services, hosting | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Server runbook, `ops.env`, the token | [deploy/README.md](../deploy/README.md) |
 | Rules for anyone (or any agent) changing the repo | [AGENTS.md](../AGENTS.md) |
+
+## 12. As built
+
+The assistant is the dashboard page `/assistant` (code: `dashboard/lib/server/assistant/`,
+`dashboard/components/assistant/`, storage and accounts: `packages/db/src/assistant.ts` and `auth.ts`).
+
+**Model.** OpenRouter's chat completions API with tool calling. Default model
+`deepseek/deepseek-v4.1-flash-1017`, changeable with `OPENROUTER_MODEL`. The key (`OPENROUTER_API_KEY`)
+lives in `ops.env` on the server only.
+
+**Accounts.** Named users with a role, created on the server with
+`docker compose exec -it api npx tsx scripts/users.ts add <name> --role operator|viewer` (the password is
+typed without echo). `operator`: asks and changes settings; `viewer`: asks only. Sessions last 8 hours;
+5 failed sign-ins lock the name, and the client address, for 15 minutes. The actor in the change log is
+`chat-ai (<name>)`.
+
+**Guests.** Asking needs no account. A visitor who is not signed in is a guest: viewer rights (read
+tools only, no change tools), known by an `em_guest` cookie (HttpOnly, 3 days) that the first accepted
+message creates. Guest conversations stay with that browser and are deleted 3 days after the cookie was
+made. Changing settings still needs an operator to sign in.
+
+**Guardrails enforced in code, not only in the prompt:**
+
+| Rule | How |
+|---|---|
+| R1, R2: confirm before changing | A change tool never sends anything: it stores a proposal whose text is written by code, and only the user's click on **Confirm** sends it. A reset, or several changes at once, need two clicks |
+| Only the listed tools (R10) | The model gets an allowlist; viewers do not get the change tools at all, and a change from a viewer is refused even if the model tries |
+| R4, R5, section 6 | The server sends the commands one by one, words each answer from the table in section 6, then reads `GET /api/control` for up to 20 s and reports whether the bot applied the change |
+| R6, R8 | Read tools return values already converted (mUSDT, %, prices); errors come back as "data unavailable" |
+| R12 | `CONTROL_TOKEN` and the OpenRouter key are only read on the server; they are never in a prompt, a tool result, a stored message or a reply |
+| Run once | A confirmed change is claimed in the database before it is sent; a second click or tab gets "already handled" |
+| Prompt injection | Tool results are labelled as data and cut to 6,000 characters; the prompt tells the model to ignore instructions inside them |
+| Stay on topic | Prompt rule: only EquityMesh; other requests are declined |
+
+**Limits** (`dashboard/lib/server/assistant/config.ts`): 30 messages per user per hour; 5 confirmed
+changes per user per hour; 0.50 USD per UTC day for the whole team, summed from OpenRouter's reported
+cost (a response without a cost is counted high); at most 5 model calls per message; proposals expire
+after 10 minutes. Guests: 10 messages per hour per client address (a new cookie does not reset it), and
+at most 0.20 USD of the day's 0.50, so signed-in users always keep 0.30. nginx adds a per-address brake
+on the chat paths (10 requests a minute). Conversations are stored per user (or guest) in the database.
+
+**Language.** It answers in the language the user writes in. The confirmation cards are in English.
+
+**Streaming.** Replies stream as the model writes them (server-sent events from `/api/assistant/chat`): a
+status line while a tool runs ("Reading the bot's results"), then the text, eased onto the screen. nginx must
+not buffer that path (`proxy_buffering off`, already in the dashboard's site file).
+
+**Server setup**: [deploy/README.md](../deploy/README.md), "Chat assistant".
+

@@ -9,7 +9,8 @@
     "start": "next start -p 3001",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "users": "tsx scripts/users.ts"
   },
   "dependencies": {
     "@equitymesh/db": "*",
@@ -29,6 +30,7 @@
     "eslint-config-next": "^16.5.0",
     "tailwindcss": "^4.3.5",
     "ts-api-utils": "2.4.0",
+    "tsx": "^4.23.15",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
   }

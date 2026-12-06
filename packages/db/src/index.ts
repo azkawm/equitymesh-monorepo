@@ -5,3 +5,5 @@ export { cycleStatements, importCycleLines, marketViewStatements, recordCycle, t
 export * from "./queries";
 export * from "./chain";
 export * from "./control";
+export * from "./auth";
+export * from "./assistant";

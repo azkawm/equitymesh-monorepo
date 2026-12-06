@@ -39,6 +39,9 @@ export const dateTimeUtc = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11,
 
 export const shortHex = (hex: string, head = 6, tail = 4) => `${hex.slice(0, head + 2)}…${hex.slice(-tail)}`;
 
+/** A 0..1 rate as a percent, truncated to one decimal so it never rounds up to 100% (0.9952 -> "99.5%"). */
+export const rate = (r: number | null) => (r === null ? "n/a" : `${Math.floor(r * 1000) / 10}%`);
+
 export const pct = (part: number, whole: number) => (whole === 0 ? "n/a" : `${Math.round((part / whole) * 100)}%`);
 
 // docs/API.md "Conventions": quote amounts are mUSDT with 6 decimals, stock amounts 18.

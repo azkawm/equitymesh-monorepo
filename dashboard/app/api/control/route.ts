@@ -1,4 +1,4 @@
-import { applyControl, ControlError, controlLog, DEFAULT_PAUSE_TTL_SEC, lastApplied, MAX_MIN_NET_PROFIT, MAX_TTL_SEC, MIN_ACTIVE_CHAINS, readControl, type ControlCommand } from "@equitymesh/db";
+import { applyControl, ControlError, controlLog, DEFAULT_PAUSE_TTL_SEC, lastApplied, MAX_MIN_GAP_BPS, MAX_MIN_NET_PROFIT, MAX_TTL_SEC, MIN_ACTIVE_CHAINS, readControl, type ControlCommand } from "@equitymesh/db";
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { chainName } from "../../../lib/server/chains";
@@ -34,7 +34,7 @@ async function view() {
   const [settings, applied, log] = await Promise.all([readControl(db), lastApplied(db), controlLog(db, 20)]);
   return {
     writable: token() !== null,
-    limits: { maxMinNetProfit: MAX_MIN_NET_PROFIT, minActiveChains: MIN_ACTIVE_CHAINS, defaultPauseTtlSec: DEFAULT_PAUSE_TTL_SEC, maxTtlSec: MAX_TTL_SEC },
+    limits: { maxMinNetProfit: MAX_MIN_NET_PROFIT, maxMinGapBps: MAX_MIN_GAP_BPS, minActiveChains: MIN_ACTIVE_CHAINS, defaultPauseTtlSec: DEFAULT_PAUSE_TTL_SEC, maxTtlSec: MAX_TTL_SEC },
     settings,
     /** what the bot did with them in its latest cycle; null until a bot with control support has run */
     applied: applied ? { ...applied, chains: applied.scope.chainIds.map((id) => ({ chainId: id, name: chainName(id) })) } : null,
@@ -49,6 +49,8 @@ const ttlSec = z.number().int().optional();
 const command = z.discriminatedUnion("action", [
   z.object({ action: z.literal("set_min_net_profit"), value: z.string(), ticker: ticker.optional(), ttlSec }),
   z.object({ action: z.literal("clear_min_net_profit"), ticker: ticker.optional() }),
+  z.object({ action: z.literal("set_min_gap"), bps: z.number(), ticker: ticker.optional(), ttlSec }),
+  z.object({ action: z.literal("clear_min_gap"), ticker: ticker.optional() }),
   z.object({ action: z.literal("pause_chain"), chainId, ttlSec }),
   z.object({ action: z.literal("resume_chain"), chainId }),
   z.object({ action: z.literal("focus_chains"), chainIds: z.array(chainId).min(1).max(16), ttlSec }),

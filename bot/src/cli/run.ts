@@ -86,6 +86,7 @@ async function main() {
     if (control) {
       for (const s of control.skippedChains) parts.push(`${config.chains.find((c) => c.chainId === s.chainId)?.name ?? s.chainId} ${s.why}`);
       for (const [t, v] of Object.entries(control.minNetProfit)) if (v !== config.env.MIN_NET_PROFIT) parts.push(`${t} min net ${v}`);
+      for (const [t, bps] of Object.entries(control.minGapBps ?? {})) if (bps > 0) parts.push(`${t} min gap ${bps / 100}%`);
       parts.push(...control.ignored);
     }
     const line = parts.join("; ");

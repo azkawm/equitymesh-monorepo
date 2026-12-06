@@ -4,6 +4,7 @@ import {
   ControlError,
   controlLog,
   lastApplied,
+  MAX_MIN_GAP_BPS,
   MAX_MIN_NET_PROFIT,
   openDb,
   readControl,
@@ -28,7 +29,7 @@ const fails = (p: Promise<unknown>, re: RegExp) => expect(p).rejects.toThrow(re)
 
 describe("control: commands", () => {
   it("starts empty and does not bump the schema version (an older build must still open the database)", async () => {
-    expect(await readControl(db, T0)).toEqual({ minNetProfit: { global: null, perStock: {} }, pausedChains: [], focus: null });
+    expect(await readControl(db, T0)).toEqual({ minNetProfit: { global: null, perStock: {} }, minGapBps: { global: null, perStock: {} }, pausedChains: [], focus: null });
     expect(await schemaVersion(db)).toBe(SCHEMA_VERSION);
   });
 
@@ -43,6 +44,22 @@ describe("control: commands", () => {
     await fails(applyControl(db, { action: "set_min_net_profit", value: "abc" }, SCOPE, me), /plain number/);
     await fails(applyControl(db, { action: "set_min_net_profit", value: "3", ticker: "TSLA" }, SCOPE, me), /unknown stock/);
     await fails(applyControl(db, { action: "set_min_net_profit", value: "3" }, SCOPE, { actor: " " }), /actor is required/);
+  });
+
+  it("sets the minimum gap globally and per stock, in whole basis points up to 5%", async () => {
+    await applyControl(db, { action: "set_min_gap", bps: 100 }, SCOPE, me);
+    const s = await applyControl(db, { action: "set_min_gap", bps: 250, ticker: "ZM", ttlSec: 3600 }, SCOPE, me);
+    expect(s.minGapBps.global!.value).toBe("100");
+    expect(s.minGapBps.perStock.ZM).toMatchObject({ value: "250", expiresAt: "2026-12-06T11:00:00.000Z" });
+
+    await fails(applyControl(db, { action: "set_min_gap", bps: MAX_MIN_GAP_BPS + 1 }, SCOPE, me), /at most 500/);
+    await fails(applyControl(db, { action: "set_min_gap", bps: 1.5 }, SCOPE, me), /whole number/);
+    await fails(applyControl(db, { action: "set_min_gap", bps: -1 }, SCOPE, me), /whole number/);
+    await fails(applyControl(db, { action: "set_min_gap", bps: 100, ticker: "TSLA" }, SCOPE, me), /unknown stock/);
+
+    expect((await applyControl(db, { action: "clear_min_gap", ticker: "ZM" }, SCOPE, me)).minGapBps.perStock).toEqual({});
+    expect((await applyControl(db, { action: "reset" }, SCOPE, me)).minGapBps.global).toBeNull();
+    expect((await controlLog(db)).map((l) => l.action)).toEqual(["reset", "clear_min_gap", "set_min_gap", "set_min_gap"]);
   });
 
   it("pauses a chain for 24 h by default, and never below two active chains", async () => {
@@ -79,7 +96,7 @@ describe("control: commands", () => {
     await applyControl(db, { action: "set_min_net_profit", value: "5" }, SCOPE, { ...me, actor: "chat-ai", now: T0 + 1000 });
     await applyControl(db, { action: "pause_chain", chainId: 1301 }, SCOPE, { ...me, now: T0 + 2000 });
     const s = await applyControl(db, { action: "reset" }, SCOPE, { ...me, now: T0 + 3000 });
-    expect(s).toEqual({ minNetProfit: { global: null, perStock: {} }, pausedChains: [], focus: null });
+    expect(s).toEqual({ minNetProfit: { global: null, perStock: {} }, minGapBps: { global: null, perStock: {} }, pausedChains: [], focus: null });
 
     const log = await controlLog(db);
     expect(log.map((l) => [l.action, l.key, l.oldValue, l.newValue])).toEqual([
@@ -97,11 +114,25 @@ describe("control: commands", () => {
 });
 
 describe("control: what the bot applies", () => {
-  const settings = (over: Partial<ControlSettings>): ControlSettings => ({ minNetProfit: { global: null, perStock: {} }, pausedChains: [], focus: null, ...over });
+  const settings = (over: Partial<ControlSettings>): ControlSettings => ({ minNetProfit: { global: null, perStock: {} }, minGapBps: { global: null, perStock: {} }, pausedChains: [], focus: null, ...over });
   const entry = <T,>(value: T) => ({ value, expiresAt: null, updatedAt: "", actor: "t", reason: null });
 
   it("no settings: everything active, the bot's own threshold", () => {
-    expect(resolveControl(null, SCOPE, "1")).toEqual({ activeChainIds: SCOPE.chainIds, skippedChains: [], minNetProfit: { NVDA: "1", ZM: "1" }, ignored: [] });
+    expect(resolveControl(null, SCOPE, "1")).toEqual({
+      activeChainIds: SCOPE.chainIds,
+      skippedChains: [],
+      minNetProfit: { NVDA: "1", ZM: "1" },
+      minGapBps: { NVDA: 0, ZM: 0 },
+      ignored: [],
+    });
+  });
+
+  it("applies a minimum gap per stock over the global one, and ignores a bad stored value", () => {
+    const eff = resolveControl(settings({ minGapBps: { global: entry("100"), perStock: { ZM: entry("250") } } }), SCOPE, "1");
+    expect(eff.minGapBps).toEqual({ NVDA: 100, ZM: 250 });
+    const bad = resolveControl(settings({ minGapBps: { global: entry("900"), perStock: {} } }), SCOPE, "1");
+    expect(bad.minGapBps).toEqual({ NVDA: 0, ZM: 0 });
+    expect(bad.ignored[0]).toMatch(/min gap "900" bps/);
   });
 
   it("a threshold only ever makes the bot stricter; per stock beats global", () => {
