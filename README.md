@@ -8,9 +8,15 @@ team's multichain price feed.
 > **Core principle:** AI proposes, a deterministic risk engine validates, and an executor performs only approved actions.
 > Today a deterministic baseline strategy sits in the AI's slot; it is what the AI will be measured against.
 
-**Live cross-chain trade (2026-12-04):** NVDA, bought on Unichain Sepolia and sold on Base Sepolia, 1,729.08 mUSDT,
-**net +10.23 mUSDT**, gap closed from 2.00% to 1.29%. Record: [`/api/cycles/7de7b0d7…`](https://api-equitymesh.projectdeadwood.my.id/api/cycles/7de7b0d7-9956-400b-b85c-d4ae57ca9f4f),
-details in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+**Live on four testnets (snapshot 2026-12-06 14:48 UTC):** 296 cross-chain trades, 99.6% went through; the average
+gap between the cheapest and the richest pool fell from **3.20% before a trade to 1.07% after**
+([`/api/metrics?window=all`](https://api-equitymesh.projectdeadwood.my.id/api/metrics?window=all)). The first one
+(2026-12-04): NVDA, bought on Unichain Sepolia and sold on Base Sepolia, gap 2.00% to 1.29%
+([record](https://api-equitymesh.projectdeadwood.my.id/api/cycles/7de7b0d7-9956-400b-b85c-d4ae57ca9f4f)). Testnet tokens;
+the gaps come from our own noise trader.
+
+**Hackathon:** [`SUBMISSION.md`](SUBMISSION.md) (write-up and prize tracks) · [`FEEDBACK.md`](FEEDBACK.md) (Uniswap
+developer feedback) · Uniswap v4 code: [where to look](#uniswap-v4-integration-where-to-look) · [MIT license](LICENSE)
 
 **Live:** landing page **https://equitymesh.projectdeadwood.my.id** · dashboard **https://app-equitymesh.projectdeadwood.my.id** · read-only API **https://api-equitymesh.projectdeadwood.my.id**
 
@@ -41,6 +47,35 @@ flowchart LR
     IDX["indexer/<br/>pool, hook, oracle events"] --> DB
     DB --> DASH["dashboard/<br/>UI + read-only API"]
 ```
+
+## Uniswap v4 integration (where to look)
+
+EquityMesh uses Uniswap v4 directly: our own hook and router on the v4 `PoolManager`, and the v4 periphery `StateView`
+and `V4Quoter` for reads. Links point to the lines at commit `efaf2b6`.
+
+| What | Code | Lines |
+|---|---|---|
+| Hook permissions: `beforeInitialize`, `beforeSwap`, `afterSwap` | [`EquityMeshHook.sol`](https://github.com/azkawm/equitymesh-monorepo/blob/efaf2b6/contracts/src/EquityMeshHook.sol#L74-L91) | 74-91 |
+| Only the owner (issuer) can create pools that use the hook | [`beforeInitialize`](https://github.com/azkawm/equitymesh-monorepo/blob/efaf2b6/contracts/src/EquityMeshHook.sol#L112-L120) | 112-120 |
+| Emergency pause for swaps (liquidity can always leave) | [`beforeSwap`](https://github.com/azkawm/equitymesh-monorepo/blob/efaf2b6/contracts/src/EquityMeshHook.sol#L122-L130), [`setPaused`](https://github.com/azkawm/equitymesh-monorepo/blob/efaf2b6/contracts/src/EquityMeshHook.sol#L97-L100) | 122-130, 97-100 |
+| Per-pool max swap size on the amounts actually swapped, tagged `EquityMeshSwap` event | [`afterSwap`](https://github.com/azkawm/equitymesh-monorepo/blob/efaf2b6/contracts/src/EquityMeshHook.sol#L132-L144), [`_enforceLimit`](https://github.com/azkawm/equitymesh-monorepo/blob/efaf2b6/contracts/src/EquityMeshHook.sol#L146-L154), [`_emitSwap`](https://github.com/azkawm/equitymesh-monorepo/blob/efaf2b6/contracts/src/EquityMeshHook.sol#L156-L159) | 132-159 |
+| Swap with `minAmountOut` and deadline enforced on-chain | [`EquityMeshRouter.swapExactInputSingle`](https://github.com/azkawm/equitymesh-monorepo/blob/efaf2b6/contracts/src/EquityMeshRouter.sol#L72-L90) | 72-90 |
+| `unlock` callback: swap, then settle and take | [`unlockCallback`](https://github.com/azkawm/equitymesh-monorepo/blob/efaf2b6/contracts/src/EquityMeshRouter.sol#L109-L114), [`_handleSwap`](https://github.com/azkawm/equitymesh-monorepo/blob/efaf2b6/contracts/src/EquityMeshRouter.sol#L120-L144), [`_settle` / `_take`](https://github.com/azkawm/equitymesh-monorepo/blob/efaf2b6/contracts/src/EquityMeshRouter.sol#L153-L169) | 109-169 |
+| Liquidity is owner-only (v4 records positions under the router) | [`modifyLiquidity`](https://github.com/azkawm/equitymesh-monorepo/blob/efaf2b6/contracts/src/EquityMeshRouter.sol#L94-L105) | 94-105 |
+| Hook address mined for its permission flags (CREATE2 salt) | [`HookMiner.sol`](https://github.com/azkawm/equitymesh-monorepo/blob/efaf2b6/contracts/script/utils/HookMiner.sol), [`DeployEquityMesh.s.sol`](https://github.com/azkawm/equitymesh-monorepo/blob/efaf2b6/contracts/script/DeployEquityMesh.s.sol) | |
+| Bot: pool state from `StateView.getSlot0` / `getLiquidity` | [`monitor.ts`](https://github.com/azkawm/equitymesh-monorepo/blob/efaf2b6/bot/src/monitor/monitor.ts#L38-L39) | 38-39 |
+| Bot: quotes from `V4Quoter` (simulated, not a view) | [`quoter.ts`](https://github.com/azkawm/equitymesh-monorepo/blob/efaf2b6/bot/src/chain/quoter.ts#L11-L18) | 11-18 |
+| Bot: sends `swapExactInputSingle` | [`executor.ts`](https://github.com/azkawm/equitymesh-monorepo/blob/efaf2b6/bot/src/executor/executor.ts#L210) | 210 |
+
+Deployed (one hook and one router per chain; pools for mAAPL, mMSFT, mNVDA, mZM / mUSDT):
+
+| Chain | Hook | Router | PoolManager |
+|---|---|---|---|
+| Base Sepolia (84532) | `0x46e038d6dED316013FBdedcEf9DFaa483bd5A0c0` | `0x77dfe6e97C566d5866E625dc91521E86cFDb85aB` | `0x05E73354cFDd6745C338b50BcFDfA3Aa6fA03408` |
+| Unichain Sepolia (1301) | `0x305862529689537E7cC5704Ba5Ee039ac1Ab20C0` | `0xbdD093829336015415BF81d2E6f83c20971a7250` | `0x00B036B58a818B1BC34d502D3fE730Db729e62AC` |
+| Ethereum Sepolia (11155111) | `0xA4D4Bb0B58918369A9B478cD74046e60A3CD60C0` | `0xD41707335902eb9a3BfbC9Fee1621DF36e3310b9` | `0xE03A1074c86CFeDd5C142C4F04F1a1536e203543` |
+
+Full addresses (tokens, pools, pool ids): `contracts/deployments/<chainId>.json`.
 
 ## Deployments
 
@@ -86,7 +121,7 @@ dry run, live trade, reset) is in [`bot/README.md`](bot/README.md#live-demo-run)
 |---|---|
 | Contracts (4 stocks / mUSDT), deployed on Base Sepolia, Unichain Sepolia, Sepolia | ✅ Live (2026-12-04) |
 | Price feed PriceOracle on the same chains | ✅ Deployed (2026-12-05) |
-| Hedera / SaucerSwap V2 venue (NVDA): HTS tokens, oracles, ERC-8056 companion, pool with $500k per side | ✅ Deployed (2026-12-06); dry run approved a Unichain → Hedera trade |
+| Hedera / SaucerSwap V2 venue (NVDA): HTS tokens, oracles, ERC-8056 companion, pool with $500k per side | ✅ Live (2026-12-06): 11 live trades with a confirmed Hedera leg |
 | Indexer + read-only API | ✅ Done |
 | Deterministic arbitrage cycle in fork tests | 🧪 4 scenarios pass |
 | TypeScript bot | ✅ Live trade executed (2026-12-04); trading LIVE on the server since 2026-12-05 |
