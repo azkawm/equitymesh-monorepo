@@ -35,7 +35,7 @@ export default async function TradesPage({ searchParams }: { searchParams: Searc
     const s = q.toString();
     return s ? `/trades?${s}` : "/trades";
   };
-  const select = "min-h-11 rounded-[4px] border border-border-strong bg-surface px-3 text-sm text-text";
+  const select = "min-h-11 rounded-[4px] border border-border-strong bg-surface pl-3 pr-10 text-sm text-text";
 
   return (
     <div className="space-y-8">
