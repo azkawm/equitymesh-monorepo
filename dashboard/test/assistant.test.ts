@@ -16,6 +16,9 @@ const TOKEN = "control-token-for-tests-0123456789";
 const KEY = "sk-or-test-key";
 const ENV: AssistantEnv = { apiKey: KEY, model: "test/model", controlToken: TOKEN };
 const T0 = Date.parse("2026-12-06T10:00:00.000Z");
+// One clock for the whole file. Proposals are created at T0 and live 10 minutes, so confirming them
+// against the real clock passed only until 2026-12-06 10:10 UTC and failed ever after.
+const T_CONFIRM = T0 + 5_000;
 const SCOPE = { chainIds: [84532, 1301, 11155111], tickers: ["NVDA", "ZM"] };
 const CHAINS = [
   { chainId: 84532, name: "Base Sepolia" },
@@ -70,7 +73,7 @@ function world(script: ({ calls: Call[] } | { text: string })[], opts: { control
       const body = JSON.parse(String(init.body));
       controlPosts.push({ body, auth: (init.headers as Record<string, string>).authorization });
       const r = opts.control?.(body) ?? { status: 200, json: { ok: true } };
-      if (r.status === 200) appliedAt = new Date(Date.now() + 1000).toISOString(); // the bot picks it up in its next cycle
+      if (r.status === 200) appliedAt = new Date(T_CONFIRM + 1000).toISOString(); // the bot picks it up in its next cycle
       return json(r.json, r.status);
     }
     if (u.pathname === "/api/control") return json(controlView());
@@ -99,7 +102,7 @@ function world(script: ({ calls: Call[] } | { text: string })[], opts: { control
 const turn = (w: ReturnType<typeof world>, user: User, message: string, conversationId?: string, env = ENV) =>
   runTurn({ db, user, env, readBase: "http://api.test", fetchImpl: w.fetchImpl, now: () => T0 }, { message, conversationId });
 const confirm = (w: ReturnType<typeof world>, user: User, id: string, env = ENV) =>
-  confirmPending({ db, user, env, controlBase: "http://ctl.test", fetchImpl: w.fetchImpl, sleep: async () => {} }, id);
+  confirmPending({ db, user, env, controlBase: "http://ctl.test", fetchImpl: w.fetchImpl, now: () => T_CONFIRM, sleep: async () => {} }, id);
 
 describe("assistant: answering", () => {
   it("answers from a tool whose numbers are already in display units (R6, R8), and records the cost", async () => {
@@ -233,7 +236,7 @@ describe("assistant: proposing and confirming changes", () => {
   it("says when the bot has not applied a change in time, instead of claiming success (R5)", async () => {
     const w = world([{ calls: [{ name: "clear_focus", args: { reason: "x" } }] }, { text: "Confirm below." }], { appliedAt: () => "2020-01-01T00:00:00.000Z" }); // the bot never reports a newer cycle
     const r = await turn(w, operator, "clear focus");
-    let t = Date.now();
+    let t = T_CONFIRM;
     const out = await confirmPending(
       { db, user: operator, env: ENV, controlBase: "http://ctl.test", fetchImpl: w.fetchImpl, now: () => t, sleep: async (ms) => void (t += ms) },
       r.pending!.id,
@@ -243,7 +246,7 @@ describe("assistant: proposing and confirming changes", () => {
 
   it("an expired proposal cannot be confirmed", async () => {
     const c = await createConversation(db, operator.id, "t", T0);
-    const p = await createPending(db, { conversationId: c.id, userId: operator.id, commands: [{ body: { action: "clear_focus" }, summary: "x", reason: "x" }], reason: "x", confirmsNeeded: 1, ttlMs: -1 }, Date.now());
+    const p = await createPending(db, { conversationId: c.id, userId: operator.id, commands: [{ body: { action: "clear_focus" }, summary: "x", reason: "x" }], reason: "x", confirmsNeeded: 1, ttlMs: -1 }, T0);
     await expect(confirm(world([]), operator, p.id)).rejects.toMatchObject({ status: 410 });
   });
 });
