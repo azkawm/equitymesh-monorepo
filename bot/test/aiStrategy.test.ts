@@ -51,6 +51,35 @@ describe("candidates", () => {
     for (let i = 1; i < cs.length; i++) expect(cs[i - 1]!.expectedGross >= cs[i]!.expectedGross).toBe(true);
   });
 
+  it("with a focus chain, offers only routes that buy or sell there", async () => {
+    const m = threeVenues();
+    const cs = await buildCandidates(m, localQuoter(m), 12, 500n * QUOTE, 11155111);
+    expect(cs.length).toBeGreaterThan(0);
+    expect(new Set(cs.map((c) => `${c.buyChainId}>${c.sellChainId}`))).toEqual(new Set(["84532>11155111", "11155111>1301"]));
+  });
+
+  it("drops a candidate whose live quote fails instead of failing the whole selection", async () => {
+    const m = threeVenues();
+    const ok = localQuoter(m);
+    const flaky: typeof ok = async (chainId, toStock, amount) => {
+      if (chainId === 1301) throw new Error("Requested resource not found");
+      return ok(chainId, toStock, amount);
+    };
+    const cs = await buildCandidates(m, flaky, 12, 500n * QUOTE);
+    expect(cs.length).toBeGreaterThan(0);
+    expect(cs.every((c) => c.buyChainId !== 1301 && c.sellChainId !== 1301)).toBe(true);
+  });
+
+  it("throws when every candidate quote fails, so the cycle reports AI_ERROR rather than no edge", async () => {
+    const m = threeVenues();
+    const down = async () => {
+      throw new Error("rpc down");
+    };
+    await expect(buildCandidates(m, down, 12, 500n * QUOTE)).rejects.toThrow(/every candidate quote failed: rpc down/);
+    const p = await aiStrategy(opts(say(select("c1")))).propose({ market: m, policy, context: buildContext(m, "UNKNOWN"), quote: down });
+    expect(p).toMatchObject({ action: "NO_ACTION", reasonCode: "AI_ERROR" });
+  });
+
   it("the digest changes when the candidate set changes", async () => {
     const m = threeVenues();
     const a = await buildCandidates(m, localQuoter(m), 6, 500n * QUOTE);
@@ -298,7 +327,9 @@ describe("configuration", () => {
     const e = parseEnv(base);
     expect(e.STRATEGY).toBe("baseline");
     expect(e.AI_MAX_QUOTE_IN).toBe("500");
-    expect(e.AI_MAX_CALLS_PER_HOUR).toBe(240);
+    expect(e.AI_MAX_CALLS_PER_HOUR).toBe(1000); // four stocks every 15 s is up to 960 calls an hour
+    expect(e.AI_FOCUS_CHAIN_ID).toBeUndefined();
+    expect(parseEnv({ ...base, AI_FOCUS_CHAIN_ID: "296" }).AI_FOCUS_CHAIN_ID).toBe(296);
   });
   it("accepts the AI modes and rejects anything else", () => {
     expect(parseEnv({ ...base, STRATEGY: "ai-shadow" }).STRATEGY).toBe("ai-shadow");

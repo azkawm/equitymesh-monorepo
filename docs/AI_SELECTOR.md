@@ -55,7 +55,8 @@ Run `ai-shadow` first, compare, then `ai` with a small cap.
 | `OPENROUTER_MODEL` | `deepseek/deepseek-v4.1-flash-1017` | Same default as the assistant. |
 | `AI_MAX_QUOTE_IN` | `500` | Largest AI trade, whole USD. Larger candidates are not offered. |
 | `AI_MAX_CANDIDATES` | `6` | Candidates quoted and shown per stock and cycle. |
-| `AI_MAX_CALLS_PER_HOUR` | `240` | Cost cap, per bot process. |
+| `AI_MAX_CALLS_PER_HOUR` | `1000` | Cost cap, per bot process, shared by all stocks (one cycle every 15 s with four stocks is up to 960 calls an hour). |
+| `AI_FOCUS_CHAIN_ID` | none | Only offer routes that buy or sell on this chain, e.g. `296` so every AI decision has a Hedera leg. Unset: every route. |
 | `AI_TIMEOUT_MS` | `20000` | A slower answer counts as `AI_ERROR`. |
 
 ## What is recorded (the decision trail)
