@@ -20,8 +20,8 @@ export const links = {
 };
 
 export const meta = {
-  title: "EquityMesh: Autonomous Market Infrastructure",
-  description: "Agent-powered infrastructure for monitoring and coordinating tokenized equity markets across chains.",
+  title: "EquityMesh: Cross-Chain Market Infrastructure",
+  description: "Infrastructure for monitoring and coordinating tokenized equity markets across chains, with a risk engine that checks every trade.",
 };
 
 export const nav = [
@@ -34,8 +34,8 @@ export const nav = [
 export const hero = {
   eyebrow: "// AGENTIC MARKET INFRASTRUCTURE",
   titleA: "Fragmented Markets.",
-  titleB: "Autonomous Coordination.",
-  body: "EquityMesh connects tokenized equity markets across chains, enabling autonomous agents to discover opportunities, evaluate risk, and execute eligible strategies.",
+  titleB: "Coordinated Liquidity.",
+  body: "EquityMesh connects tokenized equity markets across chains. A bot finds price gaps, a deterministic risk engine validates each trade, and an executor performs only approved ones.",
   primaryCta: "Explore Agent Demo",
   appCta: "Launch App",
   docsCta: "Read the Architecture",

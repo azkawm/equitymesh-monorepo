@@ -755,5 +755,5 @@ The gap after scenario 1 settles at 0.60%, exactly the round-trip LP fee: arbitr
   one leg has filled; Amsterdam gas pricing needs `--slow --skip-simulation` for scripts (§2.3).
 - **The server bot is DRY_RUN.** Live trades are run by an operator with the owner's OK. The server also sets
   `MARKET_HOURS=off` for demos; the default (`enforce`) trades only in NYSE regular hours.
-- **Hedera is not deployed** (§2.5). After it is, chain 296 must be added to the dashboard.
+- **Hedera is deployed** (testnet 296, NVDA only, SaucerSwap V2); trades that touch it are rare. Every live trade so far was chosen by the deterministic baseline; the opt-in AI selector ([AI_SELECTOR.md](AI_SELECTOR.md)) has not yet chosen a live trade.
 - **Unichain Sepolia RPC.** The public RPC sometimes answers "Requested resource not found"; the bot skips that cycle.
