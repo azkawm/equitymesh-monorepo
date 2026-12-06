@@ -31,6 +31,9 @@ export function NetBars({ trades }: { trades: NetBar[] }) {
   const base = losses ? H / 2 : H - 1;
   const room = losses ? H / 2 - MARK : H - 1 - MARK;
   const total = trades.reduce((s, t) => s + BigInt(t.net), 0n);
+  // how long these trades took, oldest to newest: the chart has no time axis
+  const spanMin = Math.max(1, Math.round((Date.parse(trades.at(-1)!.at) - Date.parse(trades[0]!.at)) / 60_000));
+  const span = spanMin < 90 ? `${spanMin}m` : spanMin < 48 * 60 ? `${Math.round(spanMin / 60)}h` : `${Math.round(spanMin / 1440)}d`;
   // one reference line at a round value (1, 2 or 5 x 10^n) just under the top, on the profit side
   // unless every trade lost; its label gives the bars a size without an axis
   const step = 10 ** Math.floor(Math.log10(cap));
@@ -126,7 +129,9 @@ export function NetBars({ trades }: { trades: NetBar[] }) {
           </>
         ) : (
           <>
-            <span className="uppercase tracking-[0.06em]">Last {trades.length} trades</span>
+            <span className="uppercase tracking-[0.06em]">
+              Last {trades.length} trades · {span}
+            </span>
             <span>
               {usdt(total.toString(), true)} · {losses === 0 ? "no losses" : <span className="text-danger">{`${losses} loss${losses === 1 ? "" : "es"}`}</span>}
             </span>

@@ -3,21 +3,22 @@
 import Link from "next/link";
 import { useState, type CSSProperties } from "react";
 import { chainColor, shortChain } from "@/lib/chain-colors";
-import { lanePercent, MESH_RANGE_BPS, type MeshStock } from "@/lib/mesh";
+import { lanePercent, meshRange, type MeshStock } from "@/lib/mesh";
 import { Flash } from "./flash";
 
 // The product in one picture: the same stock on every chain, how far each pool sits from the
 // reference price, and the gap between the cheapest and the richest pool. Dots glide when a price
 // moves (a noise push opens the gap, the bot's trade closes it); a trade sends a pulse from the
 // chain it bought on to the chain it sold on. Every number is also printed, so nothing depends on
-// position or color alone.
+// position or color alone. The gap that matters is pool against pool (cheapest vs richest), not a
+// pool against the reference: when it is open the two ends are marked buy and sell.
 
 const LANE_H = 30;
 const pct = (bps: number) => `${(bps / 100).toFixed(2)}%`;
 const signedPct = (bps: number) => `${bps > 0 ? "+" : bps < 0 ? "−" : ""}${(Math.abs(bps) / 100).toFixed(2)}%`;
 const money = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-function StockCard({ s }: { s: MeshStock }) {
+function StockCard({ s, range, simulated }: { s: MeshStock; range: number; simulated: boolean }) {
   // a new trade for this stock since the last render -> pulse once (never on first load)
   const tradeId = s.lastTrade?.cycleId ?? null;
   const [seen, setSeen] = useState(tradeId);
@@ -29,7 +30,11 @@ function StockCard({ s }: { s: MeshStock }) {
 
   const open = s.gapBps !== null && s.gapBps > s.floorBps;
   const lanes = s.venues;
-  const xs = lanes.map((v) => lanePercent(v.devBps));
+  const xs = lanes.map((v) => lanePercent(v.devBps, range));
+  // where the bot would buy (cheapest pool) and sell (richest), shown only when the gap is worth trading
+  const prices = lanes.map((v) => v.price);
+  const cheap = open ? prices.indexOf(Math.min(...prices)) : -1;
+  const rich = open ? prices.indexOf(Math.max(...prices)) : -1;
   const lo = Math.min(...xs);
   const hi = Math.max(...xs);
   const laneOf = (chainId: number) => lanes.findIndex((v) => v.chainId === chainId);
@@ -53,7 +58,10 @@ function StockCard({ s }: { s: MeshStock }) {
           <Link href={`/markets?ticker=${s.ticker}`} className="inline-flex min-h-11 items-center text-2xl font-semibold tracking-[-0.03em] underline-offset-4 hover:underline">
             {s.ticker}
           </Link>
-          <p className="-mt-1 font-mono text-xs text-muted tabular">{s.reference === null ? "no reference price" : `ref ${money(s.reference)}`}</p>
+          <p className="-mt-1 font-mono text-xs text-muted tabular">
+            {s.reference === null ? "no reference price" : `ref ${money(s.reference)}`}
+            {s.reference !== null && simulated ? <span className="text-warning"> · simulated</span> : null}
+          </p>
         </div>
         <div className="text-right">
           <p className="font-mono text-[0.6875rem] uppercase tracking-[0.06em] text-muted">Gap</p>
@@ -62,7 +70,9 @@ function StockCard({ s }: { s: MeshStock }) {
               {s.gapBps === null ? "n/a" : pct(s.gapBps)}
             </Flash>
           </p>
-          <p className={`font-mono text-[0.6875rem] ${open ? "text-warning" : "text-muted"}`}>{open ? `above fees (${pct(s.floorBps)})` : `in line (fees ${pct(s.floorBps)})`}</p>
+          <p className={`font-mono text-[0.6875rem] ${open ? "text-warning" : "text-muted"}`}>
+            {s.gapBps === null ? "" : open ? `${pct(s.gapBps - s.floorBps)} over the ${pct(s.floorBps)} fees` : `within the ${pct(s.floorBps)} fees: nothing to earn`}
+          </p>
         </div>
       </div>
 
@@ -93,6 +103,17 @@ function StockCard({ s }: { s: MeshStock }) {
               style={{ left: `${xs[i]}%`, top: i * LANE_H + LANE_H / 2, background: chainColor(v.chainId) }}
             />
           ))}
+          {/* the two ends of an open gap: buy to the left of the cheapest pool, sell to the right of the richest */}
+          {cheap >= 0 ? (
+            <span className="glide absolute -translate-y-1/2 pr-2.5 font-mono text-[0.625rem] uppercase text-warning" style={{ right: `${100 - xs[cheap]!}%`, top: cheap * LANE_H + LANE_H / 2 }}>
+              buy
+            </span>
+          ) : null}
+          {rich >= 0 ? (
+            <span className="glide absolute -translate-y-1/2 pl-2.5 font-mono text-[0.625rem] uppercase text-warning" style={{ left: `${xs[rich]}%`, top: rich * LANE_H + LANE_H / 2 }}>
+              sell
+            </span>
+          ) : null}
           {comet ? <span key={pulse} className="trade-comet absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-success shadow-[0_0_12px_2px_var(--color-success)]" style={comet} /> : null}
         </div>
 
@@ -110,16 +131,16 @@ function StockCard({ s }: { s: MeshStock }) {
       <p aria-hidden="true" className="mt-1 grid grid-cols-[5.25rem_minmax(0,1fr)_auto] gap-x-3 font-mono text-[0.625rem] text-muted">
         <span />
         <span className="flex justify-between">
-          <span>−{MESH_RANGE_BPS / 100}%</span>
+          <span>−{range / 100}%</span>
           <span>ref</span>
-          <span>+{MESH_RANGE_BPS / 100}%</span>
+          <span>+{range / 100}%</span>
         </span>
         <span className="invisible">000.00 +0.00%</span>
       </p>
 
       {/* the same facts as text, for screen readers */}
       <p className="sr-only">
-        {s.ticker}: gap {s.gapBps === null ? "unknown" : pct(s.gapBps)}. {lanes.map((v) => `${v.name} ${money(v.price)}${v.devBps === null ? "" : ` (${signedPct(v.devBps)} vs reference)`}`).join(", ")}.
+        {s.ticker}: gap {s.gapBps === null ? "unknown" : `${pct(s.gapBps)}, ${open ? `worth trading: buy on ${lanes[cheap]!.name}, sell on ${lanes[rich]!.name}` : "within the fees"}`}. {lanes.map((v) => `${v.name} ${money(v.price)}${v.devBps === null ? "" : ` (${signedPct(v.devBps)} vs reference)`}`).join(", ")}.
       </p>
 
       <p className="mt-3 border-t border-border pt-3 font-mono text-xs text-muted">
@@ -137,11 +158,13 @@ function StockCard({ s }: { s: MeshStock }) {
   );
 }
 
-export function MeshHero({ stocks }: { stocks: MeshStock[] }) {
+export function MeshHero({ stocks, simulated = false }: { stocks: MeshStock[]; simulated?: boolean }) {
+  // one range for every card, so the cards can be compared with each other
+  const range = meshRange(stocks);
   return (
     <ul aria-label="Each stock across its chains" className="grid gap-4 md:grid-cols-2">
       {stocks.map((s) => (
-        <StockCard key={s.ticker} s={s} />
+        <StockCard key={s.ticker} s={s} range={range} simulated={simulated} />
       ))}
     </ul>
   );

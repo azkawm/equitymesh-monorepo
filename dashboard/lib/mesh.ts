@@ -3,8 +3,16 @@
 import type { MarketLatest, TradeItem } from "./api/types";
 import { ago, ageSec } from "./format";
 
-/** The rail spans the reference price +/- this much; dots beyond it stop at the edge. */
+/** The rail spans the reference price +/- this much at most; dots beyond it stop at the edge. */
 export const MESH_RANGE_BPS = 500;
+/** Ranges the rail can take; the smallest that fits every pool is used, the same for all cards. */
+const RANGE_STEPS = [100, 200, 300, 500];
+
+/** The rail's range (bps): the smallest step that holds every pool's distance from its reference. */
+export function meshRange(stocks: MeshStock[]): number {
+  const far = Math.max(0, ...stocks.flatMap((s) => s.venues.map((v) => Math.abs(v.devBps ?? 0))));
+  return RANGE_STEPS.find((r) => far <= r * 0.8) ?? MESH_RANGE_BPS;
+}
 
 export type MeshVenue = { chainId: number; name: string; price: number; devBps: number | null };
 export type MeshTrade = {
@@ -31,10 +39,10 @@ export type MeshStock = {
 };
 
 /** Horizontal position on the rail, 0..100 (50 = at the reference). */
-export function lanePercent(devBps: number | null): number {
+export function lanePercent(devBps: number | null, range = MESH_RANGE_BPS): number {
   if (devBps === null) return 50;
-  const clamped = Math.max(-MESH_RANGE_BPS, Math.min(MESH_RANGE_BPS, devBps));
-  return 50 + (clamped / MESH_RANGE_BPS) * 50;
+  const clamped = Math.max(-range, Math.min(range, devBps));
+  return 50 + (clamped / range) * 50;
 }
 
 const e8 = (raw: string) => Number(BigInt(raw)) / 1e8;

@@ -171,7 +171,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
           <h2 id="mesh-title" className="text-xl font-semibold">
             Live Mesh
           </h2>
-          <p className="text-sm text-muted">Each stock on every chain, against its reference price. A gap opens, the bot buys where it is cheap and sells where it is rich.</p>
+          <p className="text-sm text-muted">Each dot is one chain&apos;s pool price, placed against the reference. The gap is cheapest pool vs richest pool: when it is wider than the fees, the bot buys low and sells high.</p>
         </div>
         {!markets.ok ? (
           <div className="rounded-md border border-border bg-surface">
@@ -180,7 +180,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
         ) : markets.data.length === 0 ? (
           <p className="rounded-md border border-border bg-surface px-5 py-6 text-sm text-muted">No market data yet: the bot writes it with its first cycle.</p>
         ) : (
-          <MeshHero stocks={buildMeshStocks(markets.data, tradeItems)} />
+          <MeshHero stocks={buildMeshStocks(markets.data, tradeItems)} simulated={status.ok && status.data.priceSource?.provider === "simulation"} />
         )}
       </section>
 
