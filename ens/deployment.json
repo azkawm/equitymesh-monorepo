@@ -1,0 +1,57 @@
+{
+  "chainId": 11155111,
+  "name": "equitymesh.eth",
+  "owner": "0x247E2A6926d23C827676A4BD8fA0a8F750f01285",
+  "registry": "0x8B02B5e06E3037d49e47ce9E6cD7F22BA63f7848",
+  "resolver": "0x0002CfAd7fA6381F95b25B76C72FbE2F1311D807",
+  "agents": {
+    "bot": {
+      "name": "bot.equitymesh.eth",
+      "resolver": "0xf10642054e7345286941ed34764B0e7dc2c8b022",
+      "wallet": "0xd94C52bC2aBf91984b37A00C00cB77646edc47E0",
+      "delegate": "0xd94C52bC2aBf91984b37A00C00cB77646edc47E0",
+      "delegatedKey": "equitymesh.status"
+    },
+    "assistant": {
+      "name": "assistant.equitymesh.eth",
+      "resolver": "0x0002CfAd7fA6381F95b25B76C72FbE2F1311D807",
+      "wallet": null,
+      "delegate": null,
+      "delegatedKey": null
+    },
+    "noise": {
+      "name": "noise.equitymesh.eth",
+      "resolver": "0x0002CfAd7fA6381F95b25B76C72FbE2F1311D807",
+      "wallet": "0x4d75605E5774bF3b616378258678878c513Ae4f5",
+      "delegate": null,
+      "delegatedKey": null
+    },
+    "feed": {
+      "name": "feed.equitymesh.eth",
+      "resolver": "0x0002CfAd7fA6381F95b25B76C72FbE2F1311D807",
+      "wallet": "0x247E2A6926d23C827676A4BD8fA0a8F750f01285",
+      "delegate": null,
+      "delegatedKey": null
+    }
+  },
+  "registeredAt": "2026-12-06T12:01:51.755Z",
+  "txs": {
+    "resolver-fleet": "0x92e45f72ccd6f31c85343cece5fdeaf8693bf4fab7b2c2608f73ae0a2825f226",
+    "resolver-bot": "0x99db603253c661dbc12cb27d8578721a794712fe78d51e507afab703eed39a49",
+    "registry": "0xa8c465d118868447b4697920a3854f407d6efb41e94fd63b0a6c97d06e29eae0",
+    "usdc-mint": "0xa541f5e6a62764b6c8b40b95592c68b64db7f6214c19c79faf799cf1496cc205",
+    "usdc-approve": "0xc437e15721c873f080a0c5345e651339d689de0bcb74f8d6eed11b6c80063ade",
+    "commit": "0x0c0670ec06db2d68ea29a0cfb250953e73942da489e8fd1e4dcce854cfda5345",
+    "register": "0xd42801184172fdbd2d7c6bc3614516ef84495d6e95393c995a3976b8a4bf7f24",
+    "subname-bot": "0xc3427c9a038d3a2ac5eb16fac21e40a07b8b7562f608a92305f0c84e86d785c0",
+    "subname-assistant": "0xd2105a54aa2966d183cb0125be0c8bae3d9a08b82a10f4688e905b32c8d5375a",
+    "subname-noise": "0x940330d9f9f3223cac5f0e23597a43443378efecd5895abf5038850530164466",
+    "subname-feed": "0x5d9d4d5464de3412aec55f6acc27eab2db04d9b9d77b6df85abd347e159e9a64",
+    "records-fleet": "0xa80509b6f470e343f351c723688aa66dddf336c5b65014bce57291062b40c9d3",
+    "records-bot": "0xa388f12ab97a8b57685236bb76ac28226c043068e3f57796628936af99aed86f",
+    "records-assistant": "0x0de9d434cdc9c6f9820e08bc51c56da832a0be475a2f96f1ba87a2d3fae466fe",
+    "records-noise": "0x3496644af930c9f8dc73aa1afa303025b8384c7da91075eb20b70f2eeef28196",
+    "records-feed": "0xfa7bea5e4511db029106457c05c28838a51d03e8df45f604aba947a339dd6bd0",
+    "delegate-status": "0xb8201c61c66a2fef3eaa1ab2bb5b5bd538be766a4b421a7ffd7a182f1ec5c21e"
+  }
+}

@@ -75,6 +75,9 @@ docker compose up -d --build           # the whole backend locally
 - **CI/CD** ([.github/workflows/backend.yml](.github/workflows/backend.yml)): every push to `main`
   that touches the backend runs typecheck + tests, builds `ghcr.io/azkawm/equitymesh-backend:<sha>`,
   and deploys it over SSH with health checks and **automatic rollback**. Docs-only changes do not deploy.
+- **ENS** ([docs/ENS.md](docs/ENS.md)): the agents are sub-names of `equitymesh.eth` on Sepolia (ENSv2). The dashboard's
+  Agents page and `/api/agents` read them from ENS. With `ENS_STATUS=on` in `ops.env` the bot's wallet updates its own
+  `equitymesh.status` record (the only record it may edit). Changing records: `npm run ens:setup` (deployer, feed stopped).
 - **Server secrets** ([.github/workflows/server-secrets.yml](.github/workflows/server-secrets.yml)): run by hand,
   copies the repository secret `OPENROUTER_API_KEY` (or `OPENROUTER_MODEL`) into `ops.env` on the server and
   restarts the `api`. Only those two names are accepted by the server. Wallet keys never go into GitHub.

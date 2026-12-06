@@ -24,6 +24,7 @@
 #                                    NOISE_MODE=live                            the noise trader sends swaps
 #                                    NOISE_UNTIL=2026-12-10T23:59:59+07:00      ... until then (required for live)
 #                                    CONTROL_TOKEN=<24+ random characters>      switches on POST /api/control
+#                                    ENS_STATUS=on                              the bot updates its own ENS status record
 #                                  apply with: docker compose up -d bot noise api
 #
 # Host files (never in the image):

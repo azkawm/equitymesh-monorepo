@@ -18,6 +18,7 @@ import type {
   Window,
 } from "./types";
 import { cache } from "react";
+import type { EnsFleet } from "../server/ens";
 import type { CycleRecord } from "../types/cycle-record";
 
 export function apiBase(): string {
@@ -73,6 +74,8 @@ export const api = {
   inventory: () => get<Inventory>("/inventory"),
   indexer: () => get<IndexerStatus>("/indexer"),
   control: () => get<ControlView>("/control"),
+  /** the agent fleet as ENS describes it (read live from ENSv2 on Sepolia) */
+  agents: () => get<EnsFleet>("/agents"),
   oracleLatest: () => get<OracleLatest>("/prices/oracle/latest"),
   swaps: (q: { ticker?: string; chainId?: number; trader?: string; before?: string; limit?: number } = {}) => get<SwapPage>("/swaps", q),
   gap: (ticker: string, window: Window) => get<GapResponse>("/prices/gap", { ticker, window }),

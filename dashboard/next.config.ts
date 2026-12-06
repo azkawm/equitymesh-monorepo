@@ -12,7 +12,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // app/api reads the shared SQLite database through the @equitymesh/db workspace package
   outputFileTracingRoot: path.join(import.meta.dirname, ".."),
-  transpilePackages: ["@equitymesh/db"],
+  transpilePackages: ["@equitymesh/db", "@equitymesh/core"],
   serverExternalPackages: ["@libsql/client", "libsql"],
   async rewrites() {
     // sign-in and the assistant stay on this app: they need its database and accept POST, which the remote API refuses

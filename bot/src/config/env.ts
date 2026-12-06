@@ -45,6 +45,10 @@ export const envSchema = z.object({
   PRICE_API_EXCHANGE: z.string().regex(/^[A-Z0-9]{1,20}$/, "upper-case exchange code, e.g. NASDAQ").default("NASDAQ"),
   PRICE_API_QUOTE: z.string().min(1).default("USD"),
 
+  // ENS (docs/ENS.md): the bot writes its own status record on bot.<fleet>.eth (Sepolia). on = it sends that transaction.
+  ENS_STATUS: z.enum(["on", "off"]).default("off"),
+  ENS_STATUS_INTERVAL_SEC: int(60).default(600),
+
   // risk policy (BOT_SPEC.md section 6). Amounts are whole quote tokens (USD).
   MIN_NET_PROFIT: decimal.default("1"),
   MAX_NOTIONAL: decimal.default("20000"),

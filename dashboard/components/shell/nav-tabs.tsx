@@ -11,6 +11,7 @@ const TABS = [
   { href: "/trades", label: "Trades" },
   { href: "/cycles", label: "Cycles" },
   { href: "/inventory", label: "Inventory" },
+  { href: "/agents", label: "Agents" },
 ];
 
 export function NavTabs() {

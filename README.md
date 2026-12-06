@@ -93,6 +93,7 @@ dry run, live trade, reset) is in [`bot/README.md`](bot/README.md#live-demo-run)
 | Noise trader (opens 3.5-4.5% gaps, one pool at a time, then waits for the bot) | ✅ Live until 2026-12-10 |
 | Control API: change the profit threshold, the minimum gap, pause / focus chains while the bot runs ([docs/CONTROL_API.md](docs/CONTROL_API.md)) | ✅ Built (off until a token is set on the server) |
 | Reference price from the team price feed's HTTP API (simulated prices for the demo) | ✅ Integrated (2026-12-05) |
+| ENS identities for the agents: `equitymesh.eth` and `bot` / `assistant` / `noise` / `feed` sub-names on Sepolia (ENSv2); the bot publishes its own status record ([docs/ENS.md](docs/ENS.md)) | ✅ Registered (2026-12-06), live at /agents |
 | AI chat assistant on the control API, dashboard `/assistant` (OpenRouter, named accounts, confirm-before-change) ([docs/AI_SPEC.md](docs/AI_SPEC.md)) | ✅ Built (off until an OpenRouter key is set on the server) |
 | AI strategy: the bot's trade selector (context-aware go / wait, shadow mode first) ([docs/AI_HANDOFF.md](docs/AI_HANDOFF.md)) | 🛠️ Planned |
 | Operator dashboard (live mesh of every stock across chains, Markets, Trades, Cycles, Inventory) on the live API | ✅ Live at app-equitymesh.projectdeadwood.my.id |

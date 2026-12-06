@@ -22,3 +22,6 @@ Thumbs.db
 
 # Server-only operating switches (DRY_RUN, NOISE_MODE, NOISE_UNTIL); see docker-compose.yml
 /ops.env
+
+# ENS setup progress (ens/setup.ts): local to the machine that registers
+/ens/state.json

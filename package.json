@@ -41,7 +41,9 @@
     "feed:deploy": "npm run deploy -w equitymesh-feed --",
     "feed:seed": "npm run seed -w equitymesh-feed",
     "feed:set-updater": "npm run set-updater -w equitymesh-feed --",
-    "feed:start": "npm run start -w equitymesh-feed"
+    "feed:start": "npm run start -w equitymesh-feed",
+    "ens:plan": "tsx ens/setup.ts",
+    "ens:setup": "tsx ens/setup.ts"
   },
   "overrides": {
     "ws": "8.23.1"

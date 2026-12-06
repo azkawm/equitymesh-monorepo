@@ -8,7 +8,8 @@
     ".": "./src/index.ts",
     "./price": "./src/price.ts",
     "./deployments": "./src/deployments.ts",
-    "./units": "./src/units.ts"
+    "./units": "./src/units.ts",
+    "./ens": "./src/ens.ts"
   },
   "engines": {
     "node": ">=20"
