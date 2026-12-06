@@ -13,6 +13,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { parseUnits } from "viem";
 import { CircuitBreaker } from "../breaker/breaker";
 import { EnsStatusPublisher, loadEnsStatusTarget } from "../ens/status";
 import { makeMarketClients } from "../chain/clients";
@@ -25,7 +26,10 @@ import { printCycle } from "../log/console";
 import { restartedMidCycleRecord, toCycleRecord } from "../log/cycleRecord";
 import { openDbSink, type DbSink } from "../log/dbSink";
 import { appendRecord, readRecentRecords, toRecentCycles } from "../log/jsonl";
+import { openRouterComplete } from "../ai/model";
+import { aiStrategy } from "../strategy/ai";
 import { baselineStrategy } from "../strategy/baseline";
+import type { Strategy } from "../strategy/types";
 import { setAssetLabels } from "../util/format";
 
 const LOG_FILE = path.join(BOT_ROOT, "logs", "cycles.jsonl");
@@ -45,7 +49,7 @@ async function main() {
   }
 
   const markets = makeMarketClients(config.chains, config.markets, config.botAccount);
-  const strategy = baselineStrategy;
+  const strategy = pickStrategy(config.env);
   // One executor for all stocks: it tracks in-flight transactions per chain.
   const executor = new Executor([], { policy: config.policy, dryRun: config.env.DRY_RUN });
   const breaker = new CircuitBreaker(BREAKER_FILE, config.policy);
@@ -57,6 +61,9 @@ async function main() {
   console.log(`  bot ${c.bot}`);
   console.log(`  stocks ${c.stocks.join(", ")} / ${config.assets.quoteSymbol}`);
   for (const v of c.venues) console.log(`  ${v.name} (${v.chainId}) via ${v.rpcHost} | ${v.stocks.join(", ")}`);
+  if (config.env.STRATEGY !== "baseline") {
+    console.log(`  ai ${config.env.STRATEGY === "ai" ? "PRIMARY: the model's pick is the proposal" : "SHADOW: the baseline trades, the model's pick is only recorded"} | model ${config.env.OPENROUTER_MODEL} | max ${config.env.AI_MAX_QUOTE_IN} ${config.assets.quoteSymbol} per trade`);
+  }
   console.log(`  price ${describePriceSource(config.env)}`);
   console.log(`  US market hours ${config.env.MARKET_HOURS === "enforce" ? "enforced (no trades while the US market is closed)" : "OFF (testnet demo mode)"}`);
   for (const w of config.warnings) console.log(`  note: ${w}`);
@@ -163,6 +170,22 @@ async function main() {
     }
     if (["FAILED", "PARTIAL", "HALTED"].includes(result.outcome)) process.exitCode = 1;
   }
+}
+
+/** STRATEGY=baseline (default) | ai-shadow | ai (docs/AI_SELECTOR.md). The AI modes need an OpenRouter key. */
+function pickStrategy(env: ReturnType<typeof loadConfig>["env"]): Strategy {
+  if (env.STRATEGY === "baseline") return baselineStrategy;
+  if (!env.OPENROUTER_API_KEY) {
+    throw new Error(`STRATEGY=${env.STRATEGY} needs OPENROUTER_API_KEY. Set it, or use STRATEGY=baseline.`);
+  }
+  return aiStrategy({
+    complete: openRouterComplete({ apiKey: env.OPENROUTER_API_KEY, model: env.OPENROUTER_MODEL, baseUrl: env.OPENROUTER_BASE_URL, timeoutMs: env.AI_TIMEOUT_MS }),
+    model: env.OPENROUTER_MODEL,
+    mode: env.STRATEGY,
+    maxCandidates: env.AI_MAX_CANDIDATES,
+    maxQuoteIn: parseUnits(env.AI_MAX_QUOTE_IN, 6),
+    maxCallsPerHour: env.AI_MAX_CALLS_PER_HOUR,
+  });
 }
 
 function writeMarker(cycleId: string) {
