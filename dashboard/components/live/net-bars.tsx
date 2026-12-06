@@ -33,7 +33,8 @@ export function NetBars({ trades }: { trades: NetBar[] }) {
   const total = trades.reduce((s, t) => s + BigInt(t.net), 0n);
   // how long these trades took, oldest to newest: the chart has no time axis
   const spanMin = Math.max(1, Math.round((Date.parse(trades.at(-1)!.at) - Date.parse(trades[0]!.at)) / 60_000));
-  const span = spanMin < 90 ? `${spanMin}m` : spanMin < 48 * 60 ? `${Math.round(spanMin / 60)}h` : `${Math.round(spanMin / 1440)}d`;
+  // "85 min", not "85m": next to money, "m" reads as million
+  const span = spanMin < 90 ? `${spanMin} min` : spanMin < 48 * 60 ? `${Math.round(spanMin / 60)} h` : `${Math.round(spanMin / 1440)} days`;
   // one reference line at a round value (1, 2 or 5 x 10^n) just under the top, on the profit side
   // unless every trade lost; its label gives the bars a size without an axis
   const step = 10 ** Math.floor(Math.log10(cap));
@@ -123,7 +124,7 @@ export function NetBars({ trades }: { trades: NetBar[] }) {
             <span>
               <span className={BigInt(t.net) < 0n ? "text-danger" : "text-success"}>{usdt(t.net, true)}</span> · {t.ticker ?? "n/a"} · {dateTimeUtc(t.at)}
             </span>
-            <Link href={`/cycles/${t.cycleId}`} className="text-primary underline-offset-4 hover:underline">
+            <Link href={`/cycles/${t.cycleId}`} className="relative text-primary underline-offset-4 after:absolute after:-inset-x-2 after:-inset-y-3.5 after:content-[''] hover:underline">
               Open cycle
             </Link>
           </>

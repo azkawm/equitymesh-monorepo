@@ -194,7 +194,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
       ) : (
         <>
           <div className="grid gap-6 lg:grid-cols-2">
-            <div className="space-y-6">
+            <div className="min-w-0 space-y-6">
               <Panel title="On-Chain, Just Now" meta={<span className="font-mono text-xs text-muted">noise pushes and the bot&apos;s answers</span>}>
                 {!swaps.ok ? <SectionError what="the latest swaps" error={swaps.error} /> : <ActivityTape items={buildTape(swaps.data.items)} />}
               </Panel>
@@ -213,7 +213,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
               </Panel>
             </div>
 
-            <div className="space-y-6">
+            <div className="min-w-0 space-y-6">
             <Panel title="What the Bot Did" meta={<span className="font-mono text-xs text-muted tabular">{metrics.data.cycles.toLocaleString("en-US")} cycles</span>}>
               <div className="space-y-6 p-5">
                 <div>

@@ -11,7 +11,7 @@ import { Flash } from "./flash";
 // moves (a noise push opens the gap, the bot's trade closes it); a trade sends a pulse from the
 // chain it bought on to the chain it sold on. Every number is also printed, so nothing depends on
 // position or color alone. The gap that matters is pool against pool (cheapest vs richest), not a
-// pool against the reference: when it is open the two ends are marked buy and sell.
+// pool against the reference: when it is open the two ends are ringed and marked buy / sell by their price.
 
 const LANE_H = 30;
 const pct = (bps: number) => `${(bps / 100).toFixed(2)}%`;
@@ -33,6 +33,8 @@ function StockCard({ s, range, simulated }: { s: MeshStock; range: number; simul
   const xs = lanes.map((v) => lanePercent(v.devBps, range));
   // where the bot would buy (cheapest pool) and sell (richest), shown only when the gap is worth trading
   const prices = lanes.map((v) => v.price);
+  // the scale row reserves the price column's width with this card's widest price, so it lines up with the rail
+  const widest = lanes.map((v) => money(v.price)).reduce((a, b) => (b.length > a.length ? b : a), "");
   const cheap = open ? prices.indexOf(Math.min(...prices)) : -1;
   const rich = open ? prices.indexOf(Math.max(...prices)) : -1;
   const lo = Math.min(...xs);
@@ -60,7 +62,7 @@ function StockCard({ s, range, simulated }: { s: MeshStock; range: number; simul
           </Link>
           <p className="-mt-1 font-mono text-xs text-muted tabular">
             {s.reference === null ? "no reference price" : `ref ${money(s.reference)}`}
-            {s.reference !== null && simulated ? <span className="text-warning"> · simulated</span> : null}
+            {s.reference !== null && simulated ? " · simulated" : null}
           </p>
         </div>
         <div className="text-right">
@@ -76,7 +78,8 @@ function StockCard({ s, range, simulated }: { s: MeshStock; range: number; simul
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-[5.25rem_minmax(0,1fr)_auto] gap-x-3">
+      {/* below 1024 px the % column goes (the rail shows it), so the rail keeps room */}
+      <div className="mt-4 grid grid-cols-[4.75rem_minmax(0,1fr)_auto] gap-x-3 sm:grid-cols-[5.25rem_minmax(0,1fr)_auto]">
         <ul aria-hidden="true">
           {lanes.map((v) => (
             <li key={v.chainId} className="flex items-center gap-1.5 font-mono text-xs text-muted" style={{ height: LANE_H }}>
@@ -99,43 +102,39 @@ function StockCard({ s, range, simulated }: { s: MeshStock; range: number; simul
           {lanes.map((v, i) => (
             <span
               key={v.chainId}
-              className="glide absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-surface"
+              className={`glide absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ${i === cheap || i === rich ? "ring-warning" : "ring-surface"}`}
               style={{ left: `${xs[i]}%`, top: i * LANE_H + LANE_H / 2, background: chainColor(v.chainId) }}
             />
           ))}
-          {/* the two ends of an open gap: buy to the left of the cheapest pool, sell to the right of the richest */}
-          {cheap >= 0 ? (
-            <span className="glide absolute -translate-y-1/2 pr-2.5 font-mono text-[0.625rem] uppercase text-warning" style={{ right: `${100 - xs[cheap]!}%`, top: cheap * LANE_H + LANE_H / 2 }}>
-              buy
-            </span>
-          ) : null}
-          {rich >= 0 ? (
-            <span className="glide absolute -translate-y-1/2 pl-2.5 font-mono text-[0.625rem] uppercase text-warning" style={{ left: `${xs[rich]}%`, top: rich * LANE_H + LANE_H / 2 }}>
-              sell
-            </span>
-          ) : null}
           {comet ? <span key={pulse} className="trade-comet absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-success shadow-[0_0_12px_2px_var(--color-success)]" style={comet} /> : null}
         </div>
 
         <ul aria-hidden="true">
-          {lanes.map((v) => (
+          {lanes.map((v, i) => (
             <li key={v.chainId} className="flex items-center justify-end gap-2 whitespace-nowrap font-mono text-xs tabular" style={{ height: LANE_H }}>
+              {/* the two ends of an open gap: where the bot buys (cheapest) and sells (richest) */}
+              {open ? <span className="w-7 text-right text-[0.625rem] uppercase text-warning">{i === cheap ? "buy" : i === rich ? "sell" : ""}</span> : null}
               <Flash value={v.price.toFixed(2)} compare={v.price}>
                 {money(v.price)}
               </Flash>
-              <span className="w-[3.4rem] text-right text-muted">{v.devBps === null ? "" : signedPct(v.devBps)}</span>
+              <span className="hidden w-[3.4rem] text-right text-muted lg:inline">{v.devBps === null ? "" : signedPct(v.devBps)}</span>
             </li>
           ))}
         </ul>
       </div>
-      <p aria-hidden="true" className="mt-1 grid grid-cols-[5.25rem_minmax(0,1fr)_auto] gap-x-3 font-mono text-[0.625rem] text-muted">
+      <p aria-hidden="true" className="mt-1 grid grid-cols-[4.75rem_minmax(0,1fr)_auto] gap-x-3 font-mono text-[0.625rem] text-muted sm:grid-cols-[5.25rem_minmax(0,1fr)_auto]">
         <span />
         <span className="flex justify-between">
           <span>−{range / 100}%</span>
           <span>ref</span>
           <span>+{range / 100}%</span>
         </span>
-        <span className="invisible">000.00 +0.00%</span>
+        {/* same width as the price column above, so the scale lines up with the rail */}
+        <span className="invisible flex gap-2 whitespace-nowrap text-xs">
+          {open ? <span className="w-7" /> : null}
+          {widest}
+          <span className="hidden w-[3.4rem] lg:inline" />
+        </span>
       </p>
 
       {/* the same facts as text, for screen readers */}
