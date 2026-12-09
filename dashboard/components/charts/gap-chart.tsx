@@ -15,10 +15,10 @@ const PLOT_H = 180;
 const AXIS_H = 22;
 const M = { left: 44, right: 52, top: 12 };
 
-const LINE = "#a1a1a6";
+const LINE = "#A1A1AA";
 const GRID = "#26262a";
 const FLOOR = "#8a8a92";
-const SURFACE = "#0d0d0e";
+const SURFACE = "#111113";
 const EVENT_STYLE: Record<GapEvent, { color: string; label: string }> = {
   EXECUTED: { color: "#57d6a0", label: "Executed" },
   SIMULATED: { color: "#57d6a0", label: "Simulated (dry run)" },
@@ -162,21 +162,21 @@ export function GapChart({
           {grid.map((g) => (
             <g key={g}>
               <line x1={M.left} x2={w - M.right} y1={y(g)} y2={y(g)} stroke={GRID} strokeWidth={1} />
-              <text x={M.left - 8} y={y(g) + 3.5} textAnchor="end" fontSize={10} fill="#a1a1a6" fontFamily="var(--font-mono)">
+              <text x={M.left - 8} y={y(g) + 3.5} textAnchor="end" fontSize={10} fill="#A1A1AA" fontFamily="var(--font-mono)">
                 {g % 100 === 0 ? g / 100 : (g / 100).toFixed(1)}%
               </text>
             </g>
           ))}
           {ticks.map((t) => (
-            <text key={t} x={x(t)} y={M.top + PLOT_H + 16} textAnchor="middle" fontSize={10} fill="#a1a1a6" fontFamily="var(--font-mono)">
+            <text key={t} x={x(t)} y={M.top + PLOT_H + 16} textAnchor="middle" fontSize={10} fill="#A1A1AA" fontFamily="var(--font-mono)">
               {hhmmOrDate(t, domain)}
             </text>
           ))}
           <line x1={M.left} x2={w - M.right} y1={y(floorBps)} y2={y(floorBps)} stroke={FLOOR} strokeWidth={1} />
           <defs>
             <linearGradient id="gap-fill" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" stopColor="#55dde0" stopOpacity="0.22" />
-              <stop offset="1" stopColor="#55dde0" stopOpacity="0" />
+              <stop offset="0" stopColor="#00E5FF" stopOpacity="0.22" />
+              <stop offset="1" stopColor="#00E5FF" stopOpacity="0" />
             </linearGradient>
           </defs>
           <path d={area} fill="url(#gap-fill)" className="fade-in" />
@@ -184,12 +184,12 @@ export function GapChart({
           {last && last.gapBps !== null ? (
             <g>
               {/* the live edge: the newest sample */}
-              <circle cx={x(last.t)} cy={y(last.gapBps)} r={4} fill="#55dde0" className="live-dot" />
-              <circle cx={x(last.t)} cy={y(last.gapBps)} r={3} fill="#55dde0" stroke={SURFACE} strokeWidth={1.5} />
+              <circle cx={x(last.t)} cy={y(last.gapBps)} r={4} fill="#00E5FF" className="live-dot" />
+              <circle cx={x(last.t)} cy={y(last.gapBps)} r={3} fill="#00E5FF" stroke={SURFACE} strokeWidth={1.5} />
             </g>
           ) : null}
           {last && last.gapBps !== null ? (
-            <text x={x(last.t) + 8} y={y(last.gapBps) + 3.5} fontSize={10} fill="#f5f5f4" fontFamily="var(--font-mono)">
+            <text x={x(last.t) + 8} y={y(last.gapBps) + 3.5} fontSize={10} fill="#E5E7EB" fontFamily="var(--font-mono)">
               {pct(last.gapBps)}
             </text>
           ) : null}

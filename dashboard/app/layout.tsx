@@ -6,12 +6,12 @@ import { AppHeader } from "@/components/shell/app-header";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "EquityMesh Operator", template: "%s · EquityMesh Operator" },
-  description: "Operator view of the EquityMesh arbitrage bot: cycles, trades, markets and inventory.",
+  title: { default: "Kinko Operator", template: "%s · Kinko Operator" },
+  description: "Operator view of the Kinko agent: cycles, trades, markets and inventory.",
   robots: { index: false, follow: false },
 };
 
-export const viewport: Viewport = { themeColor: "#050505", colorScheme: "dark" };
+export const viewport: Viewport = { themeColor: "#0A0A0B", colorScheme: "dark" };
 
 // every page reads the live API at request time; nothing is prerendered at build
 export const dynamic = "force-dynamic";
@@ -32,7 +32,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         </main>
         <footer className="border-t border-border">
           <p className="mx-auto max-w-[80rem] px-6 py-6 font-mono text-xs text-muted lg:px-10">
-            Read-only view of the bot&apos;s database through the EquityMesh API (docs/API.md). Amounts in mUSDT; testnet prototype.
+            Read-only view of the bot&apos;s database through the Kinko API (docs/API.md). Amounts in mUSDT; testnet prototype.
           </p>
         </footer>
       </body>

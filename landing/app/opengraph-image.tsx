@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { meta } from "@/lib/landing-content";
 
@@ -7,8 +9,12 @@ export const contentType = "image/png";
 // rendered once at build time; required for the static export (npm run export)
 export const dynamic = "force-static";
 
-// Original OG graphic from the mesh motif: two pools, the agent, converging paths.
-export default function OpengraphImage() {
+// Kinko OG card: the vault-K mark and wordmark, the brand line, on the dot plane.
+// Geist from landing/assets/fonts (the geist package does not export its TTF files); OG images can't use woff2.
+const font = (file: string) => readFile(join(process.cwd(), "assets/fonts", file));
+
+export default async function OpengraphImage() {
+  const [regular, semibold, bold] = await Promise.all([font("Geist-Regular.ttf"), font("Geist-SemiBold.ttf"), font("Geist-Bold.ttf")]);
   return new ImageResponse(
     (
       <div
@@ -19,32 +25,38 @@ export default function OpengraphImage() {
           flexDirection: "column",
           justifyContent: "space-between",
           padding: 72,
-          background: "#050505",
-          backgroundImage: "radial-gradient(circle at 1px 1px, rgba(161,161,166,0.16) 1px, transparent 0)",
+          background: "#0A0A0B",
+          backgroundImage: "radial-gradient(circle at 1px 1px, rgba(161,161,170,0.14) 1px, transparent 0)",
           backgroundSize: "28px 28px",
-          color: "#F5F5F4",
-          fontFamily: "sans-serif",
+          color: "#E5E7EB",
+          fontFamily: "Geist",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 16, fontSize: 30, fontWeight: 600 }}>
-          <svg width="68" height="44" viewBox="0 0 443 286">
-            <path
-              d="M0 0H182L293 117L394 0H443V286H374V119L293 211L207 120V172H63V223H245V286H0Z M63 61V109H199L153 61Z"
-              fill="#36DCE4"
-            />
+        <div style={{ display: "flex", alignItems: "center", gap: 18, fontSize: 40, fontWeight: 700, letterSpacing: -2, color: "#FFFFFF" }}>
+          <svg width="56" height="56" viewBox="0 0 64 64" fill="none" stroke="#00E5FF" strokeWidth="5">
+            <circle cx="32" cy="32" r="25" />
+            <path d="M32 4v7 M32 53v7 M4 32h7 M53 32h7 M23 20v24" strokeLinecap="square" />
+            <path d="M23 32L43.08 18.61 M23 32L43.08 45.39" />
           </svg>
-          EquityMesh
+          Kinko
         </div>
-        <div style={{ display: "flex", flexDirection: "column", fontSize: 76, fontWeight: 600, letterSpacing: -3, lineHeight: 1.04 }}>
-          <span>Fragmented markets.</span>
-          <span style={{ color: "#A1A1A6" }}>Autonomous coordination.</span>
+        <div style={{ display: "flex", flexDirection: "column", fontSize: 84, fontWeight: 600, letterSpacing: -4.2, lineHeight: 1.04, color: "#FFFFFF" }}>
+          <span>Many chains.</span>
+          <span style={{ color: "#00E5FF" }}>One price.</span>
         </div>
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 22, color: "#A1A1A6" }}>
-          <span>Agent-powered market quality infrastructure for tokenized equities</span>
-          <span style={{ color: "#55DDE0" }}>testnet prototype</span>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 24, color: "#A1A1AA" }}>
+          <span>Autonomous price alignment for tokenized equities</span>
+          <span style={{ color: "#00E5FF" }}>testnet prototype</span>
         </div>
       </div>
     ),
-    size,
+    {
+      ...size,
+      fonts: [
+        { name: "Geist", data: regular, weight: 400, style: "normal" },
+        { name: "Geist", data: semibold, weight: 600, style: "normal" },
+        { name: "Geist", data: bold, weight: 700, style: "normal" },
+      ],
+    },
   );
 }
