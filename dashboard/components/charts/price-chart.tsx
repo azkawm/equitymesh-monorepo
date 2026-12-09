@@ -10,9 +10,9 @@ import { hhmmOrDate, ticksFor, useWidth } from "./axis";
 // only FALLBACK is for a chain not in the list: not validated against the others, the legend names it
 export { CHAIN_COLOR };
 const FALLBACK = CHAIN_FALLBACK;
-const REF = "#a1a1a6";
+const REF = "#A1A1AA";
 const GRID = "#26262a";
-const SURFACE = "#0d0d0e";
+const SURFACE = "#111113";
 const PLOT_H = 180;
 const AXIS_H = 22;
 const M = { left: 56, right: 16, top: 12 };
@@ -108,13 +108,13 @@ export function PriceChart({ series, reference, domain, label }: { series: Price
             {yTicks.map((v, i) => (
               <g key={i}>
                 <line x1={M.left} x2={w - M.right} y1={y(v)} y2={y(v)} stroke={GRID} strokeWidth={1} />
-                <text x={M.left - 8} y={y(v) + 3.5} textAnchor="end" fontSize={10} fill="#a1a1a6" fontFamily="var(--font-mono)">
+                <text x={M.left - 8} y={y(v) + 3.5} textAnchor="end" fontSize={10} fill="#A1A1AA" fontFamily="var(--font-mono)">
                   {fmt(v)}
                 </text>
               </g>
             ))}
             {ticks.map((tk) => (
-              <text key={tk} x={x(tk)} y={M.top + PLOT_H + 16} textAnchor="middle" fontSize={10} fill="#a1a1a6" fontFamily="var(--font-mono)">
+              <text key={tk} x={x(tk)} y={M.top + PLOT_H + 16} textAnchor="middle" fontSize={10} fill="#A1A1AA" fontFamily="var(--font-mono)">
                 {hhmmOrDate(tk, domain)}
               </text>
             ))}

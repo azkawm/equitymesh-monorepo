@@ -1,19 +1,20 @@
 @import "tailwindcss";
 
-/* Neutral black base (owner direction, replacing the brief's navy); blue and cyan
-   stay as the only hues so they read as signal. Text pairs verified for WCAG AA
-   against canvas, surface and surface-raised (lowest 5.71:1); border is decorative
-   only, and border-strong (3.45:1 or better) marks the edges of interactive controls. */
+/* Kinko brand palette: Vault Black base, Agent Cyan as the one accent (links, buttons, signal),
+   Silver text, white headings. Text pairs verified for WCAG AA against canvas, surface and
+   surface-raised (lowest 6.91:1, muted on surface-raised); border is decorative only, and
+   border-strong (3.35:1 or better) marks the edges of interactive controls. */
 @theme {
-  --color-canvas: #050505;
-  --color-surface: #0d0d0e;
-  --color-surface-raised: #151517;
-  --color-border: #26262a;
+  --color-canvas: #0a0a0b;
+  --color-surface: #111113;
+  --color-surface-raised: #18181b;
+  --color-border: #27272a;
   --color-border-strong: #6b6b73;
-  --color-text: #f5f5f4;
-  --color-muted: #a1a1a6;
-  --color-primary: #548cff;
-  --color-signal: #55dde0;
+  --color-text: #e5e7eb;
+  --color-muted: #a1a1aa;
+  --color-primary: #00e5ff;
+  --color-signal: #00e5ff;
+  --color-heading: #ffffff;
   --color-success: #57d6a0;
   --color-warning: #f2bc65;
   --color-danger: #f27782;
@@ -40,6 +41,7 @@
   body {
     font-family: var(--font-sans);
     line-height: 1.6;
+    letter-spacing: -0.01em;
     font-feature-settings: "ss01";
     overflow-x: clip;
   }
@@ -54,12 +56,18 @@
     border-radius: 2px;
   }
 
+  /* Brand type tokens: hero -0.05em, section headings -0.03em, both Geist 600 */
   h1,
   h2,
   h3 {
-    letter-spacing: -0.045em;
+    color: var(--color-heading);
+    letter-spacing: -0.03em;
     line-height: 1.02;
     text-wrap: balance;
+  }
+
+  h1 {
+    letter-spacing: -0.05em;
   }
 
   p {

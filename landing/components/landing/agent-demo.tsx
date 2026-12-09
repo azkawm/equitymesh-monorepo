@@ -102,7 +102,7 @@ export function AgentDemo() {
       </div>
 
       <TerminalPanel
-        title="equitymesh / agent-runtime"
+        title="kinko / agent-runtime"
         labelledBy="demo-title"
         className="mt-12"
         badge={<span className="font-mono text-xs font-medium uppercase tracking-[0.06em] text-warning">Simulation</span>}
@@ -137,7 +137,7 @@ export function AgentDemo() {
               type="button"
               onClick={run}
               disabled={running}
-              className="press inline-flex min-h-11 items-center gap-2 rounded-[4px] bg-primary px-4 text-sm font-medium text-canvas hover:bg-[#7aa5ff] disabled:cursor-wait disabled:bg-surface-raised disabled:text-muted"
+              className="press inline-flex min-h-11 items-center gap-2 rounded-[4px] bg-primary px-4 text-sm font-medium text-canvas hover:bg-[#66efff] disabled:cursor-wait disabled:bg-surface-raised disabled:text-muted"
             >
               <Play aria-hidden="true" size={15} />
               {running ? "Running…" : finished ? "Run Again" : "Run Scenario"}

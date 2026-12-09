@@ -1,6 +1,6 @@
 import { MessageSquare } from "lucide-react";
 import Link from "next/link";
-import { MeshMark } from "@/components/ui/mesh-mark";
+import { KinkoMark } from "@/components/ui/kinko-mark";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import { api, settle } from "@/lib/api/client";
 import { ago } from "@/lib/format";
@@ -24,9 +24,9 @@ export async function AppHeader() {
   return (
     <header className="z-40 border-b border-border bg-canvas lg:sticky lg:top-0">
       <div className="mx-auto flex max-w-[80rem] flex-wrap items-center justify-between gap-x-6 gap-y-2 px-6 pt-3 lg:px-10">
-        <Link href="/" className="order-1 inline-flex min-h-11 items-center gap-2.5 font-semibold tracking-[-0.03em]">
-          <MeshMark />
-          EquityMesh
+        <Link href="/" className="order-1 inline-flex min-h-11 items-center gap-2 text-[1.0625rem] font-bold tracking-[-0.05em]">
+          <KinkoMark size={22} className="text-signal" />
+          Kinko
           <span className="font-mono text-xs font-normal tracking-normal text-muted">Operator</span>
         </Link>
 

@@ -77,7 +77,7 @@ export default async function CyclesPage({ searchParams }: { searchParams: Searc
             <option value="DRY_RUN">DRY_RUN</option>
           </select>
         </label>
-        <button type="submit" className="press min-h-11 rounded-[4px] bg-primary px-4 text-sm font-medium text-canvas hover:bg-[#7aa5ff]">
+        <button type="submit" className="press min-h-11 rounded-[4px] bg-primary px-4 text-sm font-medium text-canvas hover:bg-[#66efff]">
           Apply Filters
         </button>
         {filtered ? (
