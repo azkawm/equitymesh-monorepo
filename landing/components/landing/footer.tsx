@@ -1,4 +1,4 @@
-import { Wordmark } from "@/components/ui/kinko-mark";
+import { Wordmark } from "@/components/ui/mesh-mark";
 import { footer, links } from "@/lib/landing-content";
 
 const FOOTER_LINKS = [

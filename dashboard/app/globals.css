@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Same Kinko tokens as landing/app/globals.css (copied, not shared yet; see README).
+/* Same brand tokens as landing/app/globals.css (copied, not shared yet; see README).
    Text pairs are WCAG AA on canvas, surface and surface-raised (lowest 6.91:1);
    border is decorative, border-strong (3.35:1 or better) marks control edges. */
 @theme {
