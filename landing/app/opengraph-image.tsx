@@ -9,7 +9,7 @@ export const contentType = "image/png";
 // rendered once at build time; required for the static export (npm run export)
 export const dynamic = "force-static";
 
-// Kinko OG card: the vault-K mark and wordmark, the brand line, on the dot plane.
+// EquityMesh OG card: the E/M monogram and wordmark, the brand line, on the dot plane.
 // Geist from landing/assets/fonts (the geist package does not export its TTF files); OG images can't use woff2.
 const font = (file: string) => readFile(join(process.cwd(), "assets/fonts", file));
 
@@ -33,12 +33,13 @@ export default async function OpengraphImage() {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 18, fontSize: 40, fontWeight: 700, letterSpacing: -2, color: "#FFFFFF" }}>
-          <svg width="56" height="56" viewBox="0 0 64 64" fill="none" stroke="#00E5FF" strokeWidth="5">
-            <circle cx="32" cy="32" r="25" />
-            <path d="M32 4v7 M32 53v7 M4 32h7 M53 32h7 M23 20v24" strokeLinecap="square" />
-            <path d="M23 32L43.08 18.61 M23 32L43.08 45.39" />
+          <svg width="68" height="44" viewBox="0 0 443 286">
+            <path
+              d="M0 0H182L293 117L394 0H443V286H374V119L293 211L207 120V172H63V223H245V286H0Z M63 61V109H199L153 61Z"
+              fill="#00E5FF"
+            />
           </svg>
-          Kinko
+          EquityMesh
         </div>
         <div style={{ display: "flex", flexDirection: "column", fontSize: 84, fontWeight: 600, letterSpacing: -4.2, lineHeight: 1.04, color: "#FFFFFF" }}>
           <span>Many chains.</span>

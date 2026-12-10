@@ -48,7 +48,7 @@ export async function chatCompletion(
   try {
     res = await fetchImpl(`${opts.baseUrl ?? DEFAULT_BASE}/chat/completions`, {
       method: "POST",
-      headers: { authorization: `Bearer ${opts.apiKey}`, "content-type": "application/json", "x-title": "Kinko operator assistant" },
+      headers: { authorization: `Bearer ${opts.apiKey}`, "content-type": "application/json", "x-title": "EquityMesh operator assistant" },
       body: JSON.stringify({
         model: opts.model,
         messages: opts.messages,
