@@ -3,7 +3,7 @@
 import { Menu, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { AppCta } from "@/components/ui/app-cta";
-import { Wordmark } from "@/components/ui/mesh-mark";
+import { Wordmark } from "@/components/ui/kinko-mark";
 import { hero, nav } from "@/lib/landing-content";
 
 export function Navigation() {
@@ -48,7 +48,7 @@ export function Navigation() {
         Skip to Content
       </a>
       <nav aria-label="Primary" className="mx-auto flex h-16 max-w-[80rem] items-center justify-between gap-6 px-6 lg:px-16">
-        <a href="#top" className="-mx-1 inline-flex min-h-11 items-center px-1" aria-label="EquityMesh, back to top">
+        <a href="#top" className="-mx-1 inline-flex min-h-11 items-center px-1" aria-label="Kinko, back to top">
           <Wordmark />
         </a>
 

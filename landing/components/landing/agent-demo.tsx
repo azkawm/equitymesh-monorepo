@@ -102,7 +102,7 @@ export function AgentDemo() {
       </div>
 
       <TerminalPanel
-        title="equitymesh / agent-runtime"
+        title="kinko / agent-runtime"
         labelledBy="demo-title"
         className="mt-12"
         badge={<span className="font-mono text-xs font-medium uppercase tracking-[0.06em] text-warning">Simulation</span>}
