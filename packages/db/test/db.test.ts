@@ -8,6 +8,7 @@ import {
   getCycle,
   getMetrics,
   importCycleLines,
+  latestCycleStartedAt,
   latestInventory,
   latestMarkets,
   listCycles,
@@ -128,6 +129,21 @@ describe("importing cycles.jsonl", () => {
     expect(r).toEqual({ imported: 3, skippedOtherSchema: 1, invalid: 1 });
     expect((await botStatus(db)).cycleCount).toBe(3);
     await importCycleLines(db, TEXT); // again: still 3
+    expect((await botStatus(db)).cycleCount).toBe(3);
+  });
+
+  it("takes a line stream and skips cycles older than sinceMs", async () => {
+    expect(await latestCycleStartedAt(db)).toBeNull();
+    const lines = TEXT.split("\n");
+    async function* stream() {
+      yield* lines;
+    }
+    const starts = lines.filter((l) => l.trim()).map((l) => Date.parse((JSON.parse(l) as { startedAt: string }).startedAt));
+    const newest = Math.max(...starts);
+    const r = await importCycleLines(db, stream(), 3, { sinceMs: newest });
+    expect(r.imported).toBe(1); // only the newest
+    expect(await latestCycleStartedAt(db)).toBe(newest);
+    await importCycleLines(db, stream()); // the rest
     expect((await botStatus(db)).cycleCount).toBe(3);
   });
 });

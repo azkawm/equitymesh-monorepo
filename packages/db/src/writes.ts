@@ -125,6 +125,13 @@ export async function recordCycle(db: Db, record: CycleRecordJson, views: Market
   await db.batch([...cycleStatements(record), ...marketViewStatements(record.cycleId, views)], "write");
 }
 
+/** started_at (ms) of the newest cycle in the database, or null when it has none. */
+export async function latestCycleStartedAt(db: Db): Promise<number | null> {
+  const rs = await db.execute("SELECT MAX(started_at) AS t FROM cycles");
+  const t = rs.rows[0]?.t;
+  return t === null || t === undefined ? null : Number(t);
+}
+
 export interface ImportResult {
   /** schemaVersion 3 records read (cycles already in the database are left unchanged) */
   imported: number;
@@ -137,14 +144,21 @@ export interface ImportResult {
  * Only schemaVersion 3 records (mUSDT + US stocks) are imported; older ones used other quote
  * tokens and decimals and would mix units in the metrics.
  */
-export async function importCycleLines(db: Db, text: string, schemaVersion = 3): Promise<ImportResult> {
+export async function importCycleLines(
+  db: Db,
+  input: string | Iterable<string> | AsyncIterable<string>,
+  schemaVersion = 3,
+  opts: { sinceMs?: number } = {},
+): Promise<ImportResult> {
   const result: ImportResult = { imported: 0, skippedOtherSchema: 0, invalid: 0 };
   let batch: InStatement[] = [];
   const flush = async () => {
     if (batch.length > 0) await db.batch(batch, "write");
     batch = [];
   };
-  for (const line of text.split(/\r?\n/)) {
+  // a string is split here; a large cycles.jsonl should be passed as a line stream instead (memory)
+  const lines = typeof input === "string" ? input.split(/\r?\n/) : input;
+  for await (const line of lines) {
     if (!line.trim()) continue;
     let r: CycleRecordJson;
     try {
@@ -157,6 +171,8 @@ export async function importCycleLines(db: Db, text: string, schemaVersion = 3):
       result.skippedOtherSchema++;
       continue;
     }
+    // already in the database (it holds everything up to its latest cycle): no statements needed
+    if (opts.sinceMs !== undefined && Date.parse(r.startedAt) < opts.sinceMs) continue;
     try {
       batch.push(...cycleStatements(r));
       result.imported++;
