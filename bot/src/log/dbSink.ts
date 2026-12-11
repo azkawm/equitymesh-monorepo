@@ -1,6 +1,7 @@
 import {
   getMetrics,
   importCycleLines,
+  latestCycleStartedAt,
   listTrades,
   openDb,
   readControl,
@@ -13,7 +14,8 @@ import {
   type EffectiveControl,
   type MarketViewJson,
 } from "@equitymesh/db";
-import { existsSync, readFileSync } from "node:fs";
+import { createReadStream, existsSync } from "node:fs";
+import { createInterface } from "node:readline";
 import type { Env } from "../config/env";
 import type { MarketSnapshot } from "../monitor/types";
 import type { CycleRecord } from "./cycleRecord";
@@ -76,7 +78,10 @@ export function toMarketView(s: MarketSnapshot): MarketViewJson {
   };
 }
 
-const describeUrl = (url: string | undefined) => (url === undefined ? "data/equitymesh.db" : url.replace(/\/\/[^@/]*@/, "//***@"));
+/** On startup, cycles from this long before the database's newest one are imported again (idempotent). */
+const IMPORT_OVERLAP_MS = 60 * 60 * 1000;
+
+const describeUrl =(url: string | undefined) => (url === undefined ? "data/equitymesh.db" : url.replace(/\/\/[^@/]*@/, "//***@"));
 
 /**
  * Opens the database and imports cycles.jsonl records it does not have yet.
@@ -94,7 +99,10 @@ export async function openDbSink(env: Env, logFile: string, warn: (msg: string) 
   let label = describeUrl(env.DATABASE_URL);
   if (existsSync(logFile)) {
     try {
-      const r = await importCycleLines(db, readFileSync(logFile, "utf8"));
+      // streamed line by line: cycles.jsonl grows without bound and once outgrew the container's memory
+      const latest = await latestCycleStartedAt(db);
+      const lines = createInterface({ input: createReadStream(logFile, "utf8"), crlfDelay: Infinity });
+      const r = await importCycleLines(db, lines, 3, { sinceMs: latest === null ? undefined : latest - IMPORT_OVERLAP_MS });
       label += ` (synced ${r.imported} cycles from cycles.jsonl${r.skippedOtherSchema ? `, ${r.skippedOtherSchema} older-format skipped` : ""})`;
     } catch (err) {
       warn(`  db: importing cycles.jsonl failed (${(err as Error).message}); new cycles are still written`);
