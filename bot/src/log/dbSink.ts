@@ -14,7 +14,7 @@ import {
   type EffectiveControl,
   type MarketViewJson,
 } from "@equitymesh/db";
-import { createReadStream, existsSync, readFileSync } from "node:fs";
+import { createReadStream, existsSync } from "node:fs";
 import { createInterface } from "node:readline";
 import type { Env } from "../config/env";
 import type { MarketSnapshot } from "../monitor/types";
