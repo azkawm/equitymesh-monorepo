@@ -120,7 +120,10 @@ export interface NoiseConfig {
   env: NoiseEnv;
   /** null when NOISE_MODE=off */
   account: PrivateKeyAccount | null;
+  /** where the noise trader pushes prices (NOISE_CHAINS, default: every EVM chain) */
   chains: NoiseChain[];
+  /** every EVM chain with our pools: the gap the bot trades is measured across all of them */
+  watchChains: NoiseChain[];
   until: Date | null;
   priceApiBaseUrl: string;
   maxGasPriceWei: bigint;
@@ -139,22 +142,30 @@ export function buildNoiseConfig(env: NoiseEnv, loadChain = loadDeployment): Noi
   const wantedStocks = env.NOISE_STOCKS?.split(",");
 
   const chains: NoiseChain[] = [];
+  const watchChains: NoiseChain[] = [];
   for (const def of CHAIN_DEFS) {
     if (def.optional) continue; // Hedera: SaucerSwap, not our router
-    if (wantedChains && !wantedChains.includes(def.chain.id)) continue;
     const d = loadChain(def.chain.id);
     if (d.venueType !== "uniswap-v4") continue;
+    const poolsFor = (tickers: string[]) =>
+      tickers.flatMap((ticker): NoisePoolConfig[] => {
+        const s = stockDeployment(d, ticker);
+        return s && s.venueType === "uniswap-v4" ? [{ ticker, deployment: s, poolKey: poolKeyOf(s) }] : [];
+      });
+    const { url } = rpcUrlFor(def, env as unknown as Env);
+    const base = { chain: def.chain, chainId: def.chain.id, name: d.chainName, rpcUrl: url, quoteSymbol: d.quoteSymbol };
+
+    // every EVM chain is watched for the bot's answer, whatever NOISE_CHAINS / NOISE_STOCKS say
+    const watched = poolsFor(d.tickers);
+    if (watched.length > 0) watchChains.push({ ...base, pools: watched });
+
+    if (wantedChains && !wantedChains.includes(def.chain.id)) continue;
     if (account && d.noiseTrader !== account.address) {
       throw new Error(`NOISE_TRADER_PRIVATE_KEY controls ${account.address}, but ${d.chainName} was deployed for noise trader ${d.noiseTrader}`);
     }
-    const tickers = wantedStocks ?? d.tickers;
-    const pools = tickers.flatMap((ticker): NoisePoolConfig[] => {
-      const s = stockDeployment(d, ticker);
-      return s && s.venueType === "uniswap-v4" ? [{ ticker, deployment: s, poolKey: poolKeyOf(s) }] : [];
-    });
+    const pools = poolsFor(wantedStocks ?? d.tickers);
     if (pools.length === 0) continue;
-    const { url } = rpcUrlFor(def, env as unknown as Env);
-    chains.push({ chain: def.chain, chainId: def.chain.id, name: d.chainName, rpcUrl: url, quoteSymbol: d.quoteSymbol, pools });
+    chains.push({ ...base, pools });
   }
   if (wantedChains) {
     const missing = wantedChains.filter((id) => !chains.some((c) => c.chainId === id));
@@ -166,6 +177,7 @@ export function buildNoiseConfig(env: NoiseEnv, loadChain = loadDeployment): Noi
     env,
     account,
     chains,
+    watchChains,
     until: env.NOISE_UNTIL ? new Date(env.NOISE_UNTIL) : null,
     priceApiBaseUrl: env.PRICE_API_BASE_URL ?? DEFAULT_PRICE_API_BASE_URL["equity-oracle"],
     maxGasPriceWei: decimalToUnits(env.NOISE_MAX_GAS_GWEI, 9),
