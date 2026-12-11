@@ -1,6 +1,6 @@
 import { ArrowUp, ArrowUpRight } from "lucide-react";
 import { DotGlow } from "@/components/ui/dot-glow";
-import { MeshMark } from "@/components/ui/mesh-mark";
+import { KinkoMark } from "@/components/ui/kinko-mark";
 import { finalCta, hero, links } from "@/lib/landing-content";
 
 export function FinalCta() {
@@ -8,7 +8,7 @@ export function FinalCta() {
     <section aria-labelledby="final-title" className="dot-plane relative border-t border-border">
       <DotGlow />
       <div className="relative mx-auto max-w-[80rem] px-6 py-20 lg:px-16 lg:py-32">
-        <MeshMark size={40} className="text-muted" />
+        <KinkoMark size={44} className="text-muted" />
         <h2 id="final-title" className="mt-8 max-w-[52rem] text-[length:var(--text-h2)] font-semibold">
           {finalCta.title}
         </h2>

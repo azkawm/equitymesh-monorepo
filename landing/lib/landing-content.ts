@@ -20,7 +20,7 @@ export const links = {
 };
 
 export const meta = {
-  title: "EquityMesh: Many Chains. One Price.",
+  title: "Kinko: Many Chains. One Price.",
   description: "Autonomous price alignment for tokenized equities: an agent that keeps one stock at one price across chains, with a risk engine that checks every trade.",
 };
 
@@ -35,7 +35,7 @@ export const hero = {
   eyebrow: "// AGENTIC MARKET INFRASTRUCTURE",
   titleA: "Many Chains.",
   titleB: "One Price.",
-  body: "EquityMesh keeps a tokenized stock at one price across chains. A bot finds price gaps, a deterministic risk engine validates each trade, and an executor performs only approved ones.",
+  body: "Kinko keeps a tokenized stock at one price across chains. A bot finds price gaps, a deterministic risk engine validates each trade, and an executor performs only approved ones.",
   primaryCta: "Explore Agent Demo",
   appCta: "Launch App",
   docsCta: "Read the Architecture",
@@ -83,7 +83,7 @@ export const system = {
         { k: "assets", v: "mAAPL · mMSFT · mNVDA · mZM (mock US stocks)" },
         { k: "quote", v: "mUSDT, 6 decimals" },
         { k: "deployments", v: "84532 · 1301 · 11155111" },
-        { k: "venue", v: "Uniswap v4 pool + EquityMesh hook, per stock" },
+        { k: "venue", v: "Uniswap v4 pool + Kinko hook, per stock" },
       ],
       note: "Today the registry is the set of deployment files the bot reads. An issuer-facing registry is planned.",
     },
@@ -217,7 +217,7 @@ export const control = {
     "If the retry is skipped or fails, the circuit breaker opens and new execution stops. There is no automatic unwind: a person decides.",
   ],
   limits:
-    "EquityMesh policy binds the EquityMesh runtime and the hooked pools. It does not bind other traders on public DEXs, and arbitrage narrows a gap without adding LP capital.",
+    "Kinko policy binds the Kinko runtime and the hooked pools. It does not bind other traders on public DEXs, and arbitrage narrows a gap without adding LP capital.",
   policyCta: "Read the Failed-Leg Policy",
 };
 
@@ -260,7 +260,7 @@ export const developers = {
     { name: "Market Intelligence", status: "live", where: "bot/src/monitor, price API reference" },
     { name: "Agent Runtime", status: "partial", where: "baseline-v1 live, AI strategy planned" },
     { name: "Risk Validation", status: "live", where: "bot/src/risk, 8 checks" },
-    { name: "Execution Adapters", status: "live", where: "EquityMeshRouter + hook, 3 testnets" },
+    { name: "Execution Adapters", status: "live", where: "Kinko router + hook, 3 testnets" },
     { name: "Audit Evidence", status: "live", where: "cycles.jsonl, dashboard planned" },
   ] satisfies { name: string; status: ModuleStatus; where: string }[],
   readPath: "Read-only discovery for third-party agents (planned): registry → market intelligence, no execution rights.",
@@ -281,5 +281,5 @@ export const finalCta = {
 export const footer = {
   descriptor: "Autonomous price alignment for tokenized equities.",
   disclaimer:
-    "EquityMesh is a hackathon prototype. Demonstration data and simulated executions do not represent live market performance. Not an offer to trade securities.",
+    "Kinko (formerly EquityMesh) is a hackathon prototype. Demonstration data and simulated executions do not represent live market performance. Not an offer to trade securities.",
 };

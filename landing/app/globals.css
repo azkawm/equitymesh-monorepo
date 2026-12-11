@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* EquityMesh brand palette: Vault Black base, Agent Cyan as the one accent (links, buttons, signal),
+/* Kinko brand palette: Vault Black base, Agent Cyan as the one accent (links, buttons, signal),
    Silver text, white headings. Text pairs verified for WCAG AA against canvas, surface and
    surface-raised (lowest 6.91:1, muted on surface-raised); border is decorative only, and
    border-strong (3.35:1 or better) marks the edges of interactive controls. */
