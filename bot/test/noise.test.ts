@@ -168,6 +168,9 @@ describe("noise trader: config", () => {
   it("filters chains and stocks", () => {
     const c = buildNoiseConfig(parseNoiseEnv({ NOISE_CHAINS: "84532", NOISE_STOCKS: "NVDA" }));
     expect(c.chains.map((x) => [x.chainId, x.pools.map((p) => p.ticker)])).toEqual([[84532, ["NVDA"]]]);
+    // pushes only on Base, but still watches every EVM chain and stock for the bot's answer
+    expect(c.watchChains.map((x) => x.chainId)).toEqual([84532, 1301, 11155111]);
+    expect(c.watchChains[1]!.pools.map((p) => p.ticker).sort()).toEqual(["AAPL", "MSFT", "NVDA", "ZM"]);
     expect(() => buildNoiseConfig(parseNoiseEnv({ NOISE_CHAINS: "999" }))).toThrow(/NOISE_CHAINS/);
   });
 

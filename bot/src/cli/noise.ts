@@ -69,10 +69,12 @@ async function main() {
   if (until && Date.now() >= until.getTime()) return idle(`past NOISE_UNTIL (${until.toISOString()})`);
 
   const chains = config.chains.map((c) => new ChainNoise(c, config, log));
+  // read-only: with NOISE_CHAINS=84532 the push happens on Base, but the bot closes it against the other chains
+  const watched = config.watchChains.map((c) => new ChainNoise(c, config, log));
 
-  /** widest gap between the stock's pools across chains, in bps (what the bot trades) */
+  /** widest gap between the stock's pools across every EVM chain, in bps (what the bot trades) */
   async function gapBps(ticker: string): Promise<number | null> {
-    const prices = (await Promise.all(chains.map((c) => c.midPriceE8(ticker)))).filter((p): p is bigint => p !== null);
+    const prices = (await Promise.all(watched.map((c) => c.midPriceE8(ticker)))).filter((p): p is bigint => p !== null);
     if (prices.length < 2) return null;
     const lo = prices.reduce((a, b) => (a < b ? a : b));
     const hi = prices.reduce((a, b) => (a > b ? a : b));

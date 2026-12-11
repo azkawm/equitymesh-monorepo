@@ -164,7 +164,9 @@ docker compose logs -f --tail 20 noise             # one line per push (or skip,
   the feed price, so pools stay inside that band. It skips a push when
   gas is above `NOISE_MAX_GAS_GWEI` (0.05), the wallet has < `NOISE_MIN_ETH` (0.002), or it lacks the
   input token (then it pushes the other way). After `NOISE_UNTIL` it idles. `NOISE_MODE=dry` simulates
-  every push and sends nothing. All settings: `bot/src/noise/config.ts`.
+  every push and sends nothing. `NOISE_CHAINS=84532` pushes on Base Sepolia only, so every trade the
+  bot makes has one leg on Base (it still watches every chain to see the bot close the gap);
+  `NOISE_STOCKS=NVDA,AAPL` limits the stocks. All settings: `bot/src/noise/config.ts`.
 - **Bot** with `DRY_RUN=false`: trades the gaps on every chain, inside its risk limits (circuit breaker:
   3 failed cycles in a row or 25 mUSDT daily loss; after that it only monitors). The breaker state lives
   inside the container, so `docker compose up -d --force-recreate bot` closes it again: check the logs first.
