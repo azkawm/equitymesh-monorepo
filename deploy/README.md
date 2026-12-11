@@ -175,6 +175,9 @@ docker compose logs -f --tail 20 noise             # one line per push (or skip,
 - Don't run `script/PriceShock.s.sol` while `noise` is live: both sign with the noise trader wallet.
 - **ENS status** ([docs/ENS.md](../docs/ENS.md)): add `ENS_STATUS=on` to `ops.env` and `docker compose up -d bot`; the bot then
   updates its own `equitymesh.status` record on `bot.equitymesh.eth` (Sepolia) at most every 10 minutes.
+- **Base Builder Code**: `docker-compose.yml` sets `BUILDER_CODE=bc_m7fdd2pe` for the bot, which appends it (ERC-8021) to its
+  swaps on Base Sepolia only, so Base credits them to Kinko. The noise trader's swaps are not tagged. To turn it off, remove that
+  line from `docker-compose.yml` (`environment:` overrides `ops.env`) and `docker compose up -d bot`.
 - **Control API** ([docs/CONTROL_API.md](../docs/CONTROL_API.md)): add `CONTROL_TOKEN=<24+ random characters>` to `ops.env`
   (`openssl rand -hex 24`) and run `docker compose up -d api bot`. Then the minimum net profit and the chains the bot
   trades can be changed from this server: `docker compose exec bot tsx src/cli/control.ts show`. Without the token it is off.

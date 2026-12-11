@@ -29,6 +29,7 @@ function fakeVenue(v: VenueSnapshot, b: Behavior = {}) {
   const addr = (n: number) => `0x${(v.chainId * 16 + n).toString(16).padStart(40, "0")}` as Address;
   const d = { router: addr(1), hook: addr(2), quoter: addr(3), stockIsCurrency0: true, poolId: ("0x" + "ab".repeat(32)) as Hex };
   const counters = { quotes: 0, swapSims: 0, sends: 0 };
+  const sentSuffixes: (Hex | undefined)[] = [];
   const requests = new Map<Hex, readonly unknown[]>();
   const pool = { sqrtPriceX96: v.sqrtPriceX96, liquidity: v.liquidity, lpFee: v.lpFee };
   const out = (zeroForOne: boolean, amountIn: bigint) => quoteExactInputLocal(pool, zeroForOne, amountIn).amountOut;
@@ -72,8 +73,9 @@ function fakeVenue(v: VenueSnapshot, b: Behavior = {}) {
   };
   const walletClient = {
     account: { address: BOT },
-    async writeContract(request: { args: readonly unknown[] }) {
+    async writeContract(request: { args: readonly unknown[]; dataSuffix?: Hex }) {
       const n = ++counters.sends;
+      sentSuffixes.push(request.dataSuffix);
       const hash = `0x${(v.chainId * 1000 + n).toString(16).padStart(64, "0")}` as Hex;
       requests.set(hash, request.args);
       return hash;
@@ -94,11 +96,11 @@ function fakeVenue(v: VenueSnapshot, b: Behavior = {}) {
     publicClient,
     walletClient,
   } as unknown as VenueClients;
-  return { vc, counters };
+  return { vc, counters, sentSuffixes };
 }
 
 /** Fork scenario 1 prices: buy Base (176.40 USD), sell Unichain (183.60 USD). */
-async function setup(opts: { base?: Behavior; uni?: Behavior; dryRun?: boolean; executeAt?: number } = {}) {
+async function setup(opts: { base?: Behavior; uni?: Behavior; dryRun?: boolean; executeAt?: number; builderCodeSuffix?: Hex } = {}) {
   const base = venue(84532, SCENARIO_1.base);
   const uni = venue(1301, SCENARIO_1.uni);
   const m = market([base, uni]);
@@ -115,6 +117,7 @@ async function setup(opts: { base?: Behavior; uni?: Behavior; dryRun?: boolean; 
     dryRun: opts.dryRun ?? false,
     readHookState,
     now: () => opts.executeAt ?? T0 + 1_000,
+    builderCodeSuffix: opts.builderCodeSuffix,
   });
   return { executor, verdict, m, fb, fu, readHookState, base, uni };
 }
@@ -122,6 +125,21 @@ async function setup(opts: { base?: Behavior; uni?: Behavior; dryRun?: boolean; 
 const revert = (name: string) => Object.assign(new Error(name), { shortMessage: name });
 
 describe("executor", () => {
+  it("appends the Builder Code suffix to the Base leg only", async () => {
+    const suffix: Hex = "0x62635f6d376664643270650b0080218021802180218021802180218021";
+    const { executor, verdict, m, fb, fu } = await setup({ builderCodeSuffix: suffix });
+    const r = await executor.execute(verdict, m);
+    expect(r.outcome).toBe("EXECUTED");
+    expect(fb.sentSuffixes).toEqual([suffix]); // Base Sepolia
+    expect(fu.sentSuffixes).toEqual([undefined]); // Unichain Sepolia
+  });
+
+  it("sends no suffix when no Builder Code is configured", async () => {
+    const { executor, verdict, m, fb, fu } = await setup();
+    await executor.execute(verdict, m);
+    expect([...fb.sentSuffixes, ...fu.sentSuffixes]).toEqual([undefined, undefined]);
+  });
+
   it("DRY_RUN simulates both legs and sends nothing", async () => {
     const { executor, verdict, m, fb, fu } = await setup({ dryRun: true });
     const r = await executor.execute(verdict, m);

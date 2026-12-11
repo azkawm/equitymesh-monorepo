@@ -7,6 +7,7 @@ import {
   type TransactionReceipt,
 } from "viem";
 import { hookAbi, routerAbi } from "../chain/abis";
+import { BUILDER_CODE_CHAIN_IDS } from "../chain/builderCode";
 import type { VenueClients } from "../chain/clients";
 import { describeRevert } from "../chain/errors";
 import { quoteExactIn } from "../chain/quoter";
@@ -73,6 +74,8 @@ export interface ExecutorOptions {
   readHookState?: (chainId: number) => Promise<HookState>;
   receiptTimeoutMs?: number;
   now?: () => number;
+  /** ERC-8021 Builder Code suffix, appended to swaps on Base chains only (see chain/builderCode.ts). */
+  builderCodeSuffix?: Hex;
 }
 
 interface LegPlan {
@@ -203,12 +206,15 @@ export class Executor {
       });
     }
     const d = venue.deployment;
+    // The suffix is part of the simulated call too, so the request that is sent carries it.
+    const suffix = this.opts.builderCodeSuffix;
     return p.vc.publicClient.simulateContract({
       account: p.vc.walletClient.account,
       address: d.router,
       abi: routerAbi,
       functionName: "swapExactInputSingle",
       args: [venue.poolKey, zeroForOneFor(d.stockIsCurrency0, p.quoteToStock), p.amountIn, p.minOut, p.deadline, HOOK_DATA],
+      ...(suffix && BUILDER_CODE_CHAIN_IDS.has(venue.chainId) ? { dataSuffix: suffix } : {}),
     });
   }
 
