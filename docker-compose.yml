@@ -89,6 +89,7 @@ services:
       <<: *public-rpcs
       PRICE_API_BASE_URL: http://feed:3000
       MARKET_HOURS: "off"
+      BUILDER_CODE: bc_m7fdd2pe # Base Builder Code: tags the bot's Base swaps (ERC-8021), not a secret
       CONTROL_API_URL: http://api:3001/app # the dashboard (and its API) is under /app; for: docker compose exec bot tsx src/cli/control.ts show
     volumes:
       - ${EQUITYMESH_DATA_DIR:-./data}:/srv/app/data

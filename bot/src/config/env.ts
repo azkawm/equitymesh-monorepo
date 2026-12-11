@@ -49,6 +49,10 @@ export const envSchema = z.object({
   ENS_STATUS: z.enum(["on", "off"]).default("off"),
   ENS_STATUS_INTERVAL_SEC: int(60).default(600),
 
+  // Base Builder Code (ERC-8021, from dashboard.base.org): appended to the bot's swaps on Base so they are credited
+  // to the project. Unset = no suffix. Not a secret.
+  BUILDER_CODE: z.string().regex(/^bc_[a-z0-9]{1,32}$/, "a Base Builder Code, e.g. bc_abcd1234").optional(),
+
   // Strategy (docs/AI_SELECTOR.md). baseline = the deterministic strategy (default, no model call).
   // ai-shadow = the model also picks, but the baseline trades and the model's pick is only recorded.
   // ai = the model's pick is the proposal (it still goes through the same risk engine and executor).

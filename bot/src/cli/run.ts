@@ -16,6 +16,7 @@ import path from "node:path";
 import { parseUnits } from "viem";
 import { CircuitBreaker } from "../breaker/breaker";
 import { EnsStatusPublisher, loadEnsStatusTarget } from "../ens/status";
+import { builderCodeSuffix } from "../chain/builderCode";
 import { makeMarketClients } from "../chain/clients";
 import { describeConfig, describePriceSource, loadConfig } from "../config";
 import type { Assets } from "../config/assets";
@@ -51,7 +52,11 @@ async function main() {
   const markets = makeMarketClients(config.chains, config.markets, config.botAccount);
   const strategy = pickStrategy(config.env);
   // One executor for all stocks: it tracks in-flight transactions per chain.
-  const executor = new Executor([], { policy: config.policy, dryRun: config.env.DRY_RUN });
+  const executor = new Executor([], {
+    policy: config.policy,
+    dryRun: config.env.DRY_RUN,
+    builderCodeSuffix: config.env.BUILDER_CODE ? builderCodeSuffix(config.env.BUILDER_CODE) : undefined,
+  });
   const breaker = new CircuitBreaker(BREAKER_FILE, config.policy);
 
   // Startup banner
