@@ -58,7 +58,7 @@ The tokens are testnet mocks, and the gaps are opened by our own noise trader so
 ### ENS
 
 - `equitymesh.eth` and its four agent sub-names on ENSv2 (Sepolia), with agent records and a delegated status record
-  the bot writes itself: [`docs/ENS.md`](docs/ENS.md), live at https://app-equitymesh.projectdeadwood.my.id/agents
+  the bot writes itself: [`docs/ENS.md`](docs/ENS.md), live at https://kinko.projectdeadwood.my.id/app/agents
 - Explorer: https://sepolia.explorer.ens.domains/name/equitymesh.eth
 
 ### Hedera
@@ -72,7 +72,7 @@ The tokens are testnet mocks, and the gaps are opened by our own noise trader so
 ## Links
 
 - Code: https://github.com/azkawm/equitymesh-monorepo
-- Live dashboard: https://app-equitymesh.projectdeadwood.my.id
+- Live dashboard: https://kinko.projectdeadwood.my.id/app
 - Landing page: https://equitymesh.projectdeadwood.my.id
 - Read-only API: https://api-equitymesh.projectdeadwood.my.id (`/api/status`, `/api/metrics`, `/api/trades`, `/api/agents`)
 - Pitch deck: [`docs/deck/index.html`](docs/deck/index.html)

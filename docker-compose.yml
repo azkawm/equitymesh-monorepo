@@ -89,7 +89,7 @@ services:
       <<: *public-rpcs
       PRICE_API_BASE_URL: http://feed:3000
       MARKET_HOURS: "off"
-      CONTROL_API_URL: http://api:3001 # for: docker compose exec bot tsx src/cli/control.ts show
+      CONTROL_API_URL: http://api:3001/app # the dashboard (and its API) is under /app; for: docker compose exec bot tsx src/cli/control.ts show
     volumes:
       - ${EQUITYMESH_DATA_DIR:-./data}:/srv/app/data
       - ${EQUITYMESH_DATA_DIR:-./data}/bot-logs:/srv/app/bot/logs
@@ -145,7 +145,7 @@ services:
     cpus: 1.0
     mem_limit: 2g
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/app/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 30s
       timeout: 5s
       start_period: 30s

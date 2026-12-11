@@ -15,7 +15,7 @@
  *   npm run control -- reset
  *
  * Environment: CONTROL_TOKEN (required to change anything), CONTROL_API_URL (default
- * http://127.0.0.1:3001), CONTROL_ACTOR (default "operator"). On the server:
+ * http://127.0.0.1:3001/app, the dashboard's base path), CONTROL_ACTOR (default "operator"). On the server:
  *   docker compose exec bot tsx src/cli/control.ts show
  */
 import { pathToFileURL } from "node:url";
@@ -105,7 +105,7 @@ function print(v: View) {
 
 async function main() {
   const parsed = parseControlArgs(process.argv.slice(2));
-  const base = (process.env.CONTROL_API_URL ?? "http://127.0.0.1:3001").replace(/\/+$/, "");
+  const base = (process.env.CONTROL_API_URL ?? "http://127.0.0.1:3001/app").replace(/\/+$/, "");
   const url = `${base}/api/control`;
   let res: Response;
   if (parsed.kind === "show") res = await fetch(url, { signal: AbortSignal.timeout(10_000) });

@@ -25,8 +25,8 @@ in this API cannot push it outside them. Without valid settings the bot runs on 
 
 ## Where it runs
 
-- Inside the `api` service (the dashboard app): `http://api:3001/api/control` from another container
-  of the compose project, `http://127.0.0.1:3001/api/control` on the server itself.
+- Inside the `api` service (the dashboard app): `http://api:3001/app/api/control` from another container
+  of the compose project, `http://127.0.0.1:3001/app/api/control` on the server itself (the dashboard runs under `/app`).
 - **`GET` is public** (read-only, also through the public API domain).
 - **`POST` works from the server only**: the public nginx sites pass `GET` alone. It also needs a
   token: `Authorization: Bearer <CONTROL_TOKEN>`.
@@ -85,7 +85,7 @@ may carry `reason` (shown on the dashboard and kept in the log).
 Chain ids: Base Sepolia `84532`, Unichain Sepolia `1301`, Sepolia `11155111`.
 
 ```bash
-curl -s http://127.0.0.1:3001/api/control \
+curl -s http://127.0.0.1:3001/app/api/control \
   -H "authorization: Bearer $CONTROL_TOKEN" -H 'content-type: application/json' \
   -d '{"actor":"chat-ai","action":"pause_chain","chainId":1301,"reason":"RPC failing"}'
 ```

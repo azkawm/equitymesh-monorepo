@@ -8,7 +8,7 @@ and call the same queries directly: `import { listCycles } from "@equitymesh/db"
 routes do; see `dashboard/app/api` and `dashboard/lib/server`).
 
 ```bash
-npm run dashboard:dev     # http://localhost:3001 (hot reload)
+npm run dashboard:dev     # http://localhost:3001/app (hot reload)
 npm run dashboard:build && npm run dashboard:start
 ```
 

@@ -49,7 +49,7 @@ const OUT_FILE = path.join(HERE, "deployment.json");
 const send = process.argv.includes("--send");
 const FLEET = process.env.ENS_FLEET_NAME ?? DEFAULT_FLEET_NAME;
 const LABEL = FLEET.replace(/\.eth$/, "");
-const DASHBOARD = "https://app-equitymesh.projectdeadwood.my.id";
+const DASHBOARD = "https://kinko.projectdeadwood.my.id/app";
 const API = "https://api-equitymesh.projectdeadwood.my.id";
 const YEAR = 365n * 24n * 3600n;
 /** every role and its admin counterpart (ENSv2 docs: the owner of a new proxy) */

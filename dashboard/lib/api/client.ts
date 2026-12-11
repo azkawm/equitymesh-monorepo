@@ -18,12 +18,14 @@ import type {
   Window,
 } from "./types";
 import { cache } from "react";
+import { BASE_PATH } from "../base-path";
 import type { EnsFleet } from "../server/ens";
 import type { CycleRecord } from "../types/cycle-record";
 
 export function apiBase(): string {
   const env = process.env.EQUITYMESH_API_URL?.replace(/\/+$/, "");
-  return env || `http://127.0.0.1:${process.env.PORT ?? 3001}`;
+  // this app's own route handlers are under the base path; a remote (public) API keeps /api at its root
+  return env || `http://127.0.0.1:${process.env.PORT ?? 3001}${BASE_PATH}`;
 }
 
 export class ApiError extends Error {

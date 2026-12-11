@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { withBase } from "@/lib/base-path";
 
 type State = "connecting" | "live" | "reconnecting" | "paused";
 
@@ -35,7 +36,7 @@ export function LiveRefresh() {
     };
 
     const open = () => {
-      es = new EventSource("/api/events");
+      es = new EventSource(withBase("/api/events"));
       es.onopen = () => setState("live");
       es.onerror = () => setState("reconnecting"); // EventSource retries on its own
       es.addEventListener("cycle", () => {

@@ -58,7 +58,7 @@ docker compose up -d --build           # the whole backend locally
 
 - Landing page: **https://equitymesh.projectdeadwood.my.id** (static `landing` container, deployed by
   [.github/workflows/landing.yml](.github/workflows/landing.yml) on every landing change, with rollback)
-- Dashboard: **https://app-equitymesh.projectdeadwood.my.id** (the `api` container serves the UI too; deployed by
+- Dashboard: **https://kinko.projectdeadwood.my.id/app** (the `api` container serves the UI too; deployed by
   backend.yml)
 - Public, read-only API: **https://api-equitymesh.projectdeadwood.my.id**
   - `/api/*`: bot status, cycles, swaps, prices, health (see [docs/API.md](docs/API.md))

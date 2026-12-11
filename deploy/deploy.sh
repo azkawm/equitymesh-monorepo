@@ -153,7 +153,8 @@ healthy() { # <iso time the switch started>
   local since="$1" deadline=$(( $(date +%s) + HEALTH_TIMEOUT_SEC )) st last pub
   while [ "$(date +%s)" -lt "$deadline" ]; do
     st=$(docker compose ps --format '{{.Service}}={{.Health}}' | tr '\n' ' ')
-    last=$(curl -fsS -m 5 http://127.0.0.1:3001/api/health 2>/dev/null | grep -o '"lastCycleAt":"[^"]*"' | cut -d'"' -f4 || true)
+    # the dashboard moved under /app on 2026-12-12; older images (a rollback) answer /api/health
+    last=$( { curl -fsS -m 5 http://127.0.0.1:3001/app/api/health 2>/dev/null || curl -fsS -m 5 http://127.0.0.1:3001/api/health 2>/dev/null; } | grep -o '"lastCycleAt":"[^"]*"' | cut -d'"' -f4 || true)
     pub=$(curl -s -o /dev/null -w '%{http_code}' -m 10 "$PUBLIC_HEALTH" || true)
     if [[ "$st" == *"feed=healthy"* && "$st" == *"api=healthy"* && -n "$last" && ! "$last" < "$since" && "$pub" == 200 ]]; then
       log "healthy: $st| last bot cycle $last | public $pub"
