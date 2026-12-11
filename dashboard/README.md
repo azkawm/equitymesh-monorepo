@@ -4,7 +4,7 @@ Operator web app for EquityMesh **and** the read-only JSON API it reads (`app/ap
 
 ```shell
 npm install                 # from the repo root (npm workspaces)
-npm run dashboard:dev       # http://localhost:3001
+npm run dashboard:dev       # http://localhost:3001/app
 npm run test -w dashboard   # API routes against a seeded database, UI helpers
 npm run lint -w dashboard
 npm run typecheck -w dashboard

@@ -96,7 +96,7 @@ describe("api client", () => {
   });
 
   it("defaults to this app and honours EQUITYMESH_API_URL", () => {
-    expect(apiBase()).toBe("http://127.0.0.1:3001");
+    expect(apiBase()).toBe("http://127.0.0.1:3001/app");
     process.env.EQUITYMESH_API_URL = "https://api.example/";
     expect(apiBase()).toBe("https://api.example");
   });
@@ -105,7 +105,7 @@ describe("api client", () => {
     const fetchMock = vi.fn<(url: string) => Promise<Response>>(async () => new Response(JSON.stringify({ error: "upper-case ticker, e.g. NVDA" }), { status: 400 }));
     vi.stubGlobal("fetch", fetchMock);
     await expect(api.cycles({ ticker: "nvda", outcome: undefined, limit: 5 })).rejects.toMatchObject({ status: 400, message: "upper-case ticker, e.g. NVDA" });
-    expect(fetchMock.mock.calls[0][0]).toBe("http://127.0.0.1:3001/api/cycles?ticker=nvda&limit=5");
+    expect(fetchMock.mock.calls[0][0]).toBe("http://127.0.0.1:3001/app/api/cycles?ticker=nvda&limit=5");
   });
 
   it("returns null for an unknown cycle and an ApiError when unreachable", async () => {

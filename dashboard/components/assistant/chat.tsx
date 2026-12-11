@@ -4,6 +4,7 @@ import { CircleAlert, CircleCheck, CircleX, LogIn, LogOut, Plus, Send } from "lu
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { withBase } from "@/lib/base-path";
 import type { TranscriptItem } from "@/lib/server/assistant/transcript";
 import type { PendingView } from "@/lib/server/assistant/turn";
 
@@ -27,7 +28,7 @@ type StreamEvent = { type: "delta"; text: string } | { type: "reset" } | { type:
 
 /** POST a chat turn and read its server-sent events; resolves with the stored result. */
 async function streamChat(body: unknown, onEvent: (e: StreamEvent) => void): Promise<{ conversationId: string }> {
-  const res = await fetch("/api/assistant/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const res = await fetch(withBase("/api/assistant/chat"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   if (!res.ok || !res.body || !res.headers.get("content-type")?.includes("text/event-stream")) {
     // refusals (sign-in, limits) come back as plain JSON with their status
     const data = (await res.json().catch(() => null)) as { error?: string } | null;
@@ -121,8 +122,8 @@ export function AssistantChat({ user, conversations: initialConversations, conve
 
   async function reload(id: string) {
     const [conv, list] = await Promise.all([
-      fetch(`/api/assistant/conversations/${id}`, { cache: "no-store" }).then((r) => (r.ok ? (r.json() as Promise<{ items: TranscriptItem[] }>) : null)),
-      fetch("/api/assistant/conversations", { cache: "no-store" }).then((r) => (r.ok ? (r.json() as Promise<{ items: ConversationRef[] }>) : null)),
+      fetch(withBase(`/api/assistant/conversations/${id}`), { cache: "no-store" }).then((r) => (r.ok ? (r.json() as Promise<{ items: TranscriptItem[] }>) : null)),
+      fetch(withBase("/api/assistant/conversations"), { cache: "no-store" }).then((r) => (r.ok ? (r.json() as Promise<{ items: ConversationRef[] }>) : null)),
     ]);
     if (conv) setItems(conv.items);
     if (list) setConversations(list.items);
@@ -179,7 +180,7 @@ export function AssistantChat({ user, conversations: initialConversations, conve
     setBusy(action === "confirm" && p.confirms + 1 >= p.confirmsNeeded ? "applying" : "thinking");
     setError(null);
     try {
-      await post(`/api/assistant/${action}`, { pendingId: p.id });
+      await post(withBase(`/api/assistant/${action}`), { pendingId: p.id });
     } catch (err) {
       setError(err instanceof Error ? err.message : "the change could not be handled");
     } finally {
@@ -189,7 +190,7 @@ export function AssistantChat({ user, conversations: initialConversations, conve
   }
 
   async function signOut() {
-    await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
+    await fetch(withBase("/api/auth/logout"), { method: "POST" }).catch(() => null);
     router.replace("/login");
     router.refresh();
   }

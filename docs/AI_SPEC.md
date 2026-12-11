@@ -23,7 +23,7 @@ Every 15 seconds it runs one **cycle**: read all pools, propose a trade, run it 
 engine**, execute at most one trade, log everything.
 
 Two things run next to it: a **noise trader** that opens gaps on purpose (so there is something to
-trade on a testnet), and a **dashboard** (https://app-equitymesh.projectdeadwood.my.id) that shows
+trade on a testnet), and a **dashboard** (https://kinko.projectdeadwood.my.id/app) that shows
 all of it.
 
 Core principle of the project: **AI proposes, a deterministic risk engine validates, an executor
@@ -124,7 +124,7 @@ never placed in a prompt, a log line, an error message or a reply.
   holds `CONTROL_TOKEN`, and is where operators look, so no new service was needed. Only the assistant's
   five paths accept `POST` on the dashboard's public site; `POST /api/control` still works from the
   server only.
-- It reads the API and calls the control API inside its own container (`http://127.0.0.1:3001`), with
+- It reads the API and calls the control API inside its own container (`http://127.0.0.1:3001/app`), with
   `Authorization: Bearer <CONTROL_TOKEN>` for changes.
 - The token is created by the operator in `ops.env` on the server. Until then changes are off and the
   assistant can still answer questions.

@@ -60,4 +60,4 @@ seconds. Where the code lives: [README → Uniswap v4 integration](README.md#uni
 
 - Hook: [`contracts/src/EquityMeshHook.sol`](contracts/src/EquityMeshHook.sol) · Router:
   [`contracts/src/EquityMeshRouter.sol`](contracts/src/EquityMeshRouter.sol)
-- Live dashboard: https://app-equitymesh.projectdeadwood.my.id · API: https://api-equitymesh.projectdeadwood.my.id
+- Live dashboard: https://kinko.projectdeadwood.my.id/app · API: https://api-equitymesh.projectdeadwood.my.id

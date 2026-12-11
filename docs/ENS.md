@@ -12,7 +12,7 @@ equitymesh.eth                  the fleet: lists its agents in a record
 └── feed.equitymesh.eth         price feed         wallet 0x247E…1285
 ```
 
-Live: https://app-equitymesh.projectdeadwood.my.id/agents (read from ENS at request time) ·
+Live: https://kinko.projectdeadwood.my.id/app/agents (read from ENS at request time) ·
 JSON: https://api-equitymesh.projectdeadwood.my.id/api/agents ·
 ENS explorer: https://sepolia.explorer.ens.domains/name/equitymesh.eth
 

@@ -2,7 +2,7 @@
 
 The backend (price feed, bot, indexer, read-only API) and the landing page run as one Docker Compose project
 on a Linux server, behind the server's nginx. Public endpoints:
-**https://api-equitymesh.projectdeadwood.my.id** (API), **https://app-equitymesh.projectdeadwood.my.id** (dashboard)
+**https://api-equitymesh.projectdeadwood.my.id** (API), **https://kinko.projectdeadwood.my.id/app** (dashboard)
 and **https://equitymesh.projectdeadwood.my.id** (landing page).
 
 ```mermaid
@@ -35,7 +35,7 @@ flowchart LR
 | `bot` | Arbitrage bot. Sends trades only with `DRY_RUN=false` in `ops.env` (default `DRY_RUN=true`) | - | - |
 | `noise` | Noise trader: random 3.5-4.5% pushes on one pool at a time, so the bot has gaps to trade. Idle unless `NOISE_MODE=live` in `ops.env` | - | - |
 | `indexer` | Pool, hook, router and oracle events into SQLite | - | - |
-| `api` | Dashboard app: operator UI + the read-only API ([`docs/API.md`](../docs/API.md)) | 127.0.0.1:3001 | `/api/*` on the API domain; the whole app on the dashboard domain ([nginx site](nginx/app-equitymesh.projectdeadwood.my.id.conf), GET only) |
+| `api` | Dashboard app: operator UI + the read-only API ([`docs/API.md`](../docs/API.md)) | 127.0.0.1:3001 | `/api/*` on the API domains (mapped to `/app/api/*`); the whole app at `/app` on kinko.projectdeadwood.my.id ([nginx site](nginx/kinko.projectdeadwood.my.id.conf), GET only); the old app-equitymesh address redirects there |
 | `landing` | Static landing page in unprivileged nginx (own image, `landing` compose profile) | 127.0.0.1:3002 | everything, via nginx on its own domain |
 
 One image (`equitymesh-backend`, built from the root [`Dockerfile`](../Dockerfile)) runs the five backend services;
@@ -216,10 +216,10 @@ off until it has a model key.
    docker compose exec api npx tsx scripts/users.ts remove willi
    ```
 3. **nginx**: the dashboard site must pass `POST` for sign-in and chat. Install the updated
-   [`nginx/app-equitymesh.projectdeadwood.my.id.conf`](nginx/app-equitymesh.projectdeadwood.my.id.conf)
+   [`nginx/kinko.projectdeadwood.my.id.conf`](nginx/kinko.projectdeadwood.my.id.conf) (the dashboard is under `/app`)
    (`sudo cp` it over the old one, keep certbot's HTTPS lines, then `sudo nginx -t && sudo systemctl reload nginx`).
-   `POST /api/control` stays blocked from outside.
-4. Open https://app-equitymesh.projectdeadwood.my.id/assistant: ask a question as a guest, then sign in
+   `POST /app/api/control` stays blocked from outside.
+4. Open https://kinko.projectdeadwood.my.id/app/assistant: ask a question as a guest, then sign in
    as an operator to try a change.
 
 Limits (code: `dashboard/lib/server/assistant/config.ts`): 30 messages per user per hour, 5 confirmed
@@ -240,7 +240,7 @@ with the public URLs baked in, push `ghcr.io/azkawm/equitymesh-landing:<commit>`
 `deploy-landing <commit>` ([`deploy.sh`](deploy.sh)): pull, tag as `equitymesh-landing:latest` (the old one
 stays as `:previous`), recreate, wait for the container + public 200, **roll back** to `:previous` on failure.
 The git checkout is not moved. "Launch App" points to the repo variable `LANDING_APP_URL` (a full URL with `https://`, e.g.
-`https://app-equitymesh.projectdeadwood.my.id`; unset = "Coming soon"; anything else fails the build);
+`https://kinko.projectdeadwood.my.id/app`; unset = "Coming soon"; anything else fails the build);
 after changing it, run the workflow by hand (Actions → landing → Run workflow).
 
 The GHCR package `equitymesh-landing` must be **public**, like the backend's.

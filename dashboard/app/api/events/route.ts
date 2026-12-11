@@ -13,7 +13,7 @@ const PING_EVERY = 8; // keep-alive comment every ~16 s (proxies drop idle conne
  * fields as /api/cycles items. ?since=<unix ms> replays cycles finished after that time
  * (the browser's EventSource reconnects with it via Last-Event-ID too).
  *
- *   const es = new EventSource("/api/events");
+ *   const es = new EventSource("/app/api/events");   // withBase("/api/events")
  *   es.addEventListener("cycle", (e) => console.log(JSON.parse(e.data)));
  */
 export const GET = route(async (req) => {
